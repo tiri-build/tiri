@@ -56,7 +56,7 @@ extension AppModel {
         var index = (try? Data(contentsOf: URL(fileURLWithPath: file))).flatMap { try? JSONDecoder().decode([String: IndexEntry].self, from: $0) } ?? [:]
         let folders = active.folders.map { folder in onServer.flatMap { remote.existingConnection($0)?.map.remote(folder) } ?? folder }
         let current = { () -> [ConversationSummary] in
-            let all = found.compactMap { index[$0.file]?.summary }.sorted { $0.date > $1.date }
+            let all = Conversations.latestVersions(found.compactMap { index[$0.file]?.summary }).sorted { $0.date > $1.date }
             // This workspace's first, the newest of each.
             let isHere = { (conversation: ConversationSummary) -> Bool in
                 guard let cwd = conversation.cwd else { return false }
@@ -112,7 +112,7 @@ extension AppModel {
                 autoreleasepool {
                     guard let data = try? Data(contentsOf: URL(fileURLWithPath: conversation.file), options: .mappedIfSafe) else { return }
                     index.store(file: conversation.file, seconds: seconds, title: conversation.title, place: conversation.cwd,
-                                text: Conversations.text(of: data, agent: conversation.agent))
+                                text: Conversations.text(of: Conversations.whole(data, of: conversation), agent: conversation.agent))
                     changed = true
                 }
             }
@@ -305,7 +305,7 @@ extension AppModel {
         let seconds = Int(conversation.date.timeIntervalSince1970)
         let label = await Task.detached(priority: .utility) { () -> String in
             guard let data = try? Data(contentsOf: URL(fileURLWithPath: conversation.file), options: .mappedIfSafe),
-                  let digest = Conversations.labelDigest(Conversations.turns(of: data, agent: conversation.agent)) else { return "" }
+                  let digest = Conversations.labelDigest(Conversations.turns(of: Conversations.whole(data, of: conversation), agent: conversation.agent)) else { return "" }
             return await ConversationAssistant.label(digest: digest) ?? ""
         }.value
         // Couldn't is remembered too, so that it isn't tried again until the conversation changes.
@@ -424,10 +424,11 @@ extension AppModel {
 
     private func fullText(of conversation: ConversationSummary) async -> Data? {
         if conversation.destination != nil {
-            return await runForConversations("cat -- \(ShellQuote.quote(conversation.file))", timeout: 300)
+            guard let data = await runForConversations("cat -- \(ShellQuote.quote(conversation.file))", timeout: 300) else { return nil }
+            return await Conversations.whole(data, of: conversation) { [weak self] in await self?.runForConversations($0, timeout: 300) }
         }
         let path = conversation.file
-        return await Task.detached(priority: .userInitiated) { try? Data(contentsOf: URL(fileURLWithPath: path), options: .alwaysMapped) }.value
+        return await Task.detached(priority: .userInitiated) { (try? Data(contentsOf: URL(fileURLWithPath: path), options: .alwaysMapped)).map { Conversations.whole($0, of: conversation) } }.value
     }
 
     /// Written out as a document, so that it reads like one and any viewer's tools work on it.

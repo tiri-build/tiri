@@ -10,6 +10,11 @@ public struct ConversationSummary: Codable, Hashable, Identifiable, Sendable {
     public var date: Date
     /// The server it's on, if it's on one.
     public var destination: String?
+    /// Of a Codex file that carries on a rewound conversation: the lines of the file before it numbered
+    /// below this are still part of it. See `CodexRewinds`.
+    public var keepsBelow: Int?
+    /// The number of the line the title came from, where lines are numbered.
+    public var titleLine: Int?
 
     public var id: String { agent + ":" + session }
 
@@ -127,7 +132,7 @@ public enum Conversations {
             guard header.count == 3, let seconds = Double(header[1]) else { continue }
             guard let summary = summary(agent: header[0], file: header[2], date: Date(timeIntervalSince1970: seconds),
                                         head: Data(chunk[chunk.index(after: end)...]), destination: destination),
-                  seen.insert(summary.id).inserted else { continue }
+                  seen.insert(listingKey(summary)).inserted else { continue }
             found.append(summary)
         }
         return found.sorted { $0.date > $1.date }
@@ -140,6 +145,7 @@ public enum Conversations {
         var session: String?
         var cwd: String?
         var title: String?
+        var rewound = CodexRewinds.Marks()
         for line in head.split(separator: 10) {
             guard let object = (try? JSONSerialization.jsonObject(with: Data(line))) as? [String: Any] else { continue }
             switch format {
@@ -168,6 +174,7 @@ public enum Conversations {
             case .grok:
                 if title == nil, object["type"] as? String == "user", let text = realPrompt(contentText(object["content"])) { title = text }
             }
+            if format == .codex { rewound.note(object, titled: title != nil) }
             if title != nil, session != nil || format == .grok, cwd != nil || format == .grok { break }
         }
         if format == .antigravity && session == nil { return nil }
@@ -177,7 +184,7 @@ public enum Conversations {
             cwd = ((folder as NSString).deletingLastPathComponent as NSString).lastPathComponent.removingPercentEncoding
         }
         guard let title, let session = session ?? Optional((file as NSString).lastPathComponent.replacingOccurrences(of: ".jsonl", with: "")) else { return nil }
-        return ConversationSummary(agent: agent, session: session, file: file, title: title, cwd: cwd, date: date, destination: destination)
+        return rewound.marking(ConversationSummary(agent: agent, session: session, file: file, title: title, cwd: cwd, date: date, destination: destination))
     }
 
     /// Whichever text is there, in either of the shapes a message's content comes in.
