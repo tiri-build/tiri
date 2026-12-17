@@ -604,6 +604,8 @@ public enum Git {
 
     /// The real path, even for a file that's gone: it's the deleted ones git has most to say about.
     public static func real(_ path: String) -> String {
+        // Going up from a web address or a relative path ends at "", never at "/".
+        guard path.hasPrefix("/") else { return path }
         var existing = path
         var missing: [String] = []
         while !FileManager.default.fileExists(atPath: existing), existing != "/" {
@@ -616,6 +618,7 @@ public enum Git {
     }
 
     private static func nearestExistingFolder(of path: String) -> String {
+        guard path.hasPrefix("/") else { return path }
         var current = path
         while !FileManager.default.fileExists(atPath: current), current != "/" {
             current = (current as NSString).deletingLastPathComponent
