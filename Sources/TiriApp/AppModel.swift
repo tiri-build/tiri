@@ -708,7 +708,7 @@ final class AppModel {
     func resumePlan(for id: ItemID) -> (launch: String?, prefill: String?)? {
         guard case .terminal(let spec)? = anyItem(id)?.content else { return nil }
         if spec.isShell, let typed = spec.typedCommand {
-            guard case .run(let command) = TerminalRestore.plan(for: typed, sessionID: spec.sessionID, configDirectory: spec.configDirectory, resume: settings.terminalResume, enabled: true) else { return nil }
+            guard case .run(let command) = TerminalRestore.plan(for: typed, sessionID: spec.sessionIsTyped ? spec.sessionID : nil, configDirectory: spec.sessionIsTyped ? spec.configDirectory : nil, resume: settings.terminalResume, enabled: true) else { return nil }
             return (nil, command + "\r")
         }
         guard case .run(let command) = TerminalRestore.plan(for: spec.command, sessionID: spec.sessionID, configDirectory: spec.configDirectory, resume: settings.terminalResume, enabled: true),
@@ -733,7 +733,7 @@ final class AppModel {
                 attachedTo = spec.isShell ? nil : spec.command
             } else if restored, spec.isShell, let typed = spec.typedCommand {
                 // Typed at a prompt, so the prompt should still be there after it exits.
-                if case .run(let command) = TerminalRestore.plan(for: typed, sessionID: spec.sessionID, configDirectory: spec.configDirectory, resume: settings.terminalResume,
+                if case .run(let command) = TerminalRestore.plan(for: typed, sessionID: spec.sessionIsTyped ? spec.sessionID : nil, configDirectory: spec.sessionIsTyped ? spec.configDirectory : nil, resume: settings.terminalResume,
                                                                  enabled: settings.terminalRestoreWithResume) {
                     launch = nil
                     prefill = command + "\r"
@@ -1736,9 +1736,10 @@ final class AppModel {
         if let session, !session.isEmpty {
             if let index = workspaces.firstIndex(where: { $0.item(id) != nil }) {
                 workspaces[index].updateItem(id) { item in
-                    if case .terminal(var spec) = item.content, spec.sessionID != session || spec.configDirectory != config {
+                    if case .terminal(var spec) = item.content, spec.sessionID != session || spec.configDirectory != config || spec.sessionAgent != tool {
                         spec.sessionID = session
                         spec.configDirectory = config
+                        spec.sessionAgent = tool
                         item.content = .terminal(spec)
                     }
                 }

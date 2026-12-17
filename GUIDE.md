@@ -100,7 +100,7 @@ In a plain shell, these insert shell-quoted paths instead.
 
 ### Past conversations
 
-The clock in the toolbar lists your Claude Code, Codex and Grok conversations, with this workspace's first. ⇧⌘H, **Past Conversations…** in the + menu and the clock in the Agents section open the same list.
+The clock in the toolbar lists your Claude Code, Codex, Grok and Antigravity conversations, with this workspace's first. ⇧⌘H, **Past Conversations…** in the + menu and the clock in the Agents section open the same list.
 
 Which buttons the toolbar shows beside + is yours to choose: in Settings → General → Toolbar, click a button to show or hide it. Start, Past Conversations, Write and Split Right show to begin with; Add Files and Split Down are there to turn on. It's `toolbar.buttons` in the settings file.
 

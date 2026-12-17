@@ -416,12 +416,12 @@ public enum TerminalRestore {
         // One-shot runs have nothing to come back to. An agent Tiri has no entry for gets the usual spellings.
         let oneShotFlags = profile?.oneShotFlags ?? ["-p", "--print"]
         let oneShotSubcommands = profile?.oneShotSubcommands ?? ["exec"]
-        if tokens.contains(where: oneShotFlags.contains) || subcommand.map(oneShotSubcommands.contains) == true {
+        if AgentFlags.has(oneShotFlags, in: tokens) || subcommand.map(oneShotSubcommands.contains) == true {
             return .prefill(trimmed)
         }
         let resumingFlags = profile?.resumingFlags ?? ["--continue", "--resume", "-c"]
         let resumingSubcommands = profile?.resumingSubcommands ?? ["resume"]
-        let alreadyResuming = tokens.contains(where: resumingFlags.contains) || subcommand.map(resumingSubcommands.contains) == true
+        let alreadyResuming = AgentFlags.has(resumingFlags, in: tokens) || subcommand.map(resumingSubcommands.contains) == true
         let parsed = read == nil ? ([], true) : AgentFlags.kept(Array(words.dropFirst(assignments.count + 1)), profile: profile)
         let options = parsed.0.map(\.raw)
         var front = assignments

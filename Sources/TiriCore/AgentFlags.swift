@@ -16,8 +16,8 @@ public enum AgentFlags {
         init(_ value: String) { self.init(raw: ShellQuote.quote(value), value: value) }
     }
 
-    /// What's known about an agent's options. One that's in none of these is kept only when nothing on the
-    /// command line could be a prompt.
+    /// What's known about an agent's options. One that's in none of these is kept only when it stands alone: what
+    /// follows it, or its `=`, could be a prompt.
     private struct Known {
         /// Alone, so a word after one is a prompt.
         var switches: Set<String> = []
@@ -32,24 +32,30 @@ public enum AgentFlags {
     private static let known: [String: Known] = [
         "claude": Known(
             switches: ["--dangerously-skip-permissions", "--allow-dangerously-skip-permissions", "--verbose", "--ide", "--chrome", "--no-chrome",
-                       "--strict-mcp-config", "--disable-slash-commands", "--safe-mode", "--bare", "--brief", "--ax-screen-reader", "--restricted"],
+                       "--strict-mcp-config", "--disable-slash-commands", "--safe-mode", "--bare", "--brief", "--ax-screen-reader", "--restricted",
+                       // These can take a word, and a prompt after one looks just like it.
+                       "--debug", "-d", "--remote-control", "--prompt-suggestions"],
             valued: ["--model", "--permission-mode", "--effort", "--agent", "--agents", "--settings", "--setting-sources", "--fallback-model",
                      "--append-system-prompt", "--system-prompt", "--append-system-prompt-file", "--system-prompt-file", "--plugin-dir", "--plugin-url",
-                     "--debug-file", "--autocompact", "--name", "-n"],
+                     "--debug-file", "--autocompact", "--name", "-n", "--remote-control-session-name-prefix", "--system-prompt-snapshot"],
             lists: ["--add-dir", "--allowedTools", "--allowed-tools", "--disallowedTools", "--disallowed-tools", "--mcp-config", "--tools", "--betas"],
             starting: ["--session-id", "--fork-session", "--from-pr", "--teleport", "--worktree", "-w", "--tmux", "--bg", "--background", "--cloud",
                        "--environment", "--desktop", "--file"]),
         "codex": Known(
-            switches: ["--oss", "--search", "--full-auto", "--dangerously-bypass-approvals-and-sandbox", "--yolo", "--no-alt-screen", "--strict-config"],
+            switches: ["--oss", "--search", "--full-auto", "--dangerously-bypass-approvals-and-sandbox", "--yolo", "--no-alt-screen", "--strict-config",
+                       "--approve-for-me", "--dangerously-bypass-hook-trust", "--no-daemon"],
             valued: ["-c", "--config", "-m", "--model", "-p", "--profile", "-s", "--sandbox", "-a", "--ask-for-approval", "-C", "--cd", "--enable",
                      "--disable", "--add-dir", "--local-provider", "--remote", "--remote-auth-token-env"],
-            starting: ["--last", "--all", "-i", "--image"]),
+            starting: ["--last", "--all", "-i", "--image", "--worktree"]),
         "grok": Known(
             switches: ["--always-approve", "--debug", "--disable-web-search", "--fullscreen", "--minimal", "--no-alt-screen", "--no-plan", "--no-subagents"],
             valued: ["--add-dir", "--agent", "--agents", "--allow", "--deny", "--cwd", "--debug-file", "--disallowed-tools", "--leader-socket", "-m", "--model",
                      "--max-turns", "--permission-mode", "--reasoning-effort", "--rules", "--sandbox", "--system-prompt-override", "--tools"],
             starting: ["--session-id", "-s", "--fork-session", "--restore-code", "--worktree", "-w", "--worktree-ref"]),
+        "agy": Known(switches: ["--dangerously-skip-permissions"], valued: ["--model", "--add-dir"]),
     ]
+    /// For an agent with no entry. A model is called the same everywhere.
+    private static let usual = Known(valued: ["--model", "-m"])
 
     /// The options worth starting it with again, as they'd be typed. Empty for none.
     public static func worthKeeping(_ arguments: [String], agent: String) -> String {
@@ -57,7 +63,7 @@ public enum AgentFlags {
     }
 
     static func kept(_ words: [Word], profile: AgentProfile?) -> (words: [Word], hasPrompt: Bool) {
-        let known = profile.flatMap { Self.known[$0.id] } ?? Known()
+        let known = profile.flatMap { Self.known[$0.id] } ?? usual
         let resuming = (profile?.resumingFlags ?? ["--continue", "--resume", "-c"]).subtracting(known.valued)
         var rest = words[...]
         // `codex resume <id>`: the id is dropped below, with anything else that isn't an option.
@@ -67,8 +73,6 @@ public enum AgentFlags {
             pickedConversation = true
         }
         var kept: [Word] = []
-        /// Options nothing here knows, with what may be their value or may be a prompt.
-        var unsure: [(at: Int, words: [Word])] = []
         var hasPrompt = false
         while let word = rest.popFirst() {
             // Everything after a bare `--` is a prompt.
@@ -88,27 +92,33 @@ public enum AgentFlags {
                     // Continuing takes no value, and no conversation's name has the look of a sentence.
                     if name == "-c" || name == "--continue" || next.value.contains(where: \.isWhitespace) { hasPrompt = true }
                 }
-            } else if holdsValue || known.switches.contains(name) {
+            } else if known.switches.contains(name) {
                 kept.append(word)
             } else if known.valued.contains(name) {
                 kept.append(word)
-                if let value = rest.popFirst() { kept.append(value) }
+                if !holdsValue, let value = rest.popFirst() { kept.append(value) }
             } else if known.lists.contains(name) {
                 kept.append(word)
-                while let next = rest.first, !next.isOption { kept.append(rest.removeFirst()) }
+                while !holdsValue, let next = rest.first, !next.isOption { kept.append(rest.removeFirst()) }
+            } else if holdsValue {
+                // `--prompt=fix it`, for all that's known here.
+                hasPrompt = true
             } else if let next = rest.first, !next.isOption {
-                unsure.append((kept.count, [word, rest.removeFirst()]))
+                // Its value, or a prompt after a switch. `codex --new-switch /init` must not run /init again.
+                rest = rest.dropFirst()
+                hasPrompt = true
             } else {
                 kept.append(word)
             }
         }
-        // A value with spaces reads like a prompt, and an option whose value may be one goes with it.
-        for entry in unsure.reversed() where !hasPrompt && !entry.words[1].value.contains(where: \.isWhitespace) {
-            kept.insert(contentsOf: entry.words, at: entry.at)
-        }
         // What's typed at a prompt must stay one line.
         if kept.contains(where: { $0.value.unicodeScalars.contains { $0.properties.generalCategory == .control } }) { return ([], hasPrompt) }
         return (kept, hasPrompt)
+    }
+
+    /// Whether any of these options is there, alone or as `--option=value`.
+    static func has(_ options: Set<String>, in arguments: some Sequence<String>) -> Bool {
+        arguments.contains { options.contains($0) || ($0.hasPrefix("--") && options.contains(String($0.prefix { $0 != "=" }))) }
     }
 
     /// A command as its words, each kept as it was written so that `~` and `$HOME` still mean what they did.

@@ -1641,7 +1641,7 @@ public final class RemoteConnection: @unchecked Sendable {
 
     /// Creates, renames or removes something there. The copy follows from what the server says,
     /// so it can never claim something happened that didn't.
-    public func perform(_ script: String, affecting remotes: [String]) -> Result<Void, RemoteFailure> {
+    public func perform(_ script: String, affecting remotes: [String], moved: (from: String, to: String)? = nil) -> Result<Void, RemoteFailure> {
         guard let result = run(script, timeout: 60) else {
             return .failure(RemoteFailure(String(localized: "Not connected to \(SSHConfigFile.displayName(of: destination)).")))
         }
@@ -1649,8 +1649,33 @@ public final class RemoteConnection: @unchecked Sendable {
             let reason = result.errorText.trimmingCharacters(in: .whitespacesAndNewlines)
             return .failure(RemoteFailure(reason.isEmpty ? String(localized: "The server said no.") : reason))
         }
+        if let moved { follow(from: moved.from, to: moved.to) }
         refresh(remotes)
         return .success(())
+    }
+
+    /// Something the server has just moved, moved here as well, contents and all. Without it the copy would have an
+    /// empty place, or none until the next look at the server, and a file open there would show nothing.
+    public func follow(from: String, to: String) {
+        mirrorQueue.sync {
+            let old = map.local(from), new = map.local(to)
+            var info = stat()
+            guard !holdsPendingSave(from), !holdsPendingSave(to), lstat(old, &info) == 0, lstat(new, &info) != 0 else { return }
+            mkdirs((new as NSString).deletingLastPathComponent)
+            guard rename(old, new) == 0 else { return }
+            lock.withLock {
+                for (path, record) in records where path == from || path.hasPrefix(from + "/") {
+                    records[path] = nil
+                    let place = to + path.dropFirst(from.count)
+                    records[place] = RemoteRecord(kind: record.kind, modified: record.modified, size: record.size, path: place)
+                }
+            }
+            for (folded, path) in foldedNames where path == from || path.hasPrefix(from + "/") {
+                foldedNames[folded] = nil
+                let place = to + path.dropFirst(from.count)
+                foldedNames[place.precomposedStringWithCanonicalMapping.lowercased()] = place
+            }
+        }
     }
 
     /// What's true of these paths right now, in full. For when the watcher can't be waited for.

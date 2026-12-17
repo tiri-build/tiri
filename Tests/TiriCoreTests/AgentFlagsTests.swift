@@ -2,11 +2,11 @@ import Foundation
 import Testing
 @testable import TiriCore
 
-@Suite struct AgentFlagsTests {
-    private func plan(_ command: String, session: String? = "s1", config: String? = nil, enabled: Bool = true) -> TerminalRestore.Plan {
-        TerminalRestore.plan(for: command, sessionID: session, configDirectory: config, resume: AgentCatalog.defaultResume, enabled: enabled)
-    }
+private func plan(_ command: String, session: String? = "s1", config: String? = nil, enabled: Bool = true) -> TerminalRestore.Plan {
+    TerminalRestore.plan(for: command, sessionID: session, configDirectory: config, resume: AgentCatalog.defaultResume, enabled: enabled)
+}
 
+@Suite struct AgentFlagsTests {
     @Test func optionsComeBackAsTheyWereWritten() {
         #expect(plan("claude --dangerously-skip-permissions --append-system-prompt \"be brief\"")
             == .run("claude --resume s1 --dangerously-skip-permissions --append-system-prompt \"be brief\""))
@@ -90,5 +90,35 @@ import Testing
         #expect(back == spec)
         #expect(TerminalRestore.plan(for: back.typedCommand, sessionID: back.sessionID, configDirectory: back.configDirectory, resume: AgentCatalog.defaultResume, enabled: true)
             == .run("CLAUDE_CONFIG_DIR=/c claude --resume s1 --model opus"))
+    }
+
+    @Test func whatMayBeAPromptIsNeverRunAgain() {
+        // A switch Tiri doesn't know yet, or one that can take a word, with a one-word prompt after it.
+        #expect(plan("codex --approve-for-me /init") == .run("codex resume s1 --approve-for-me"))
+        #expect(plan("codex --brand-new commit -m o3") == .run("codex resume s1 -m o3"))
+        #expect(plan("claude --debug /commit --verbose") == .run("claude --resume s1 --debug --verbose"))
+        #expect(plan("claude --remote-control /commit") == .run("claude --resume s1 --remote-control"))
+        #expect(plan("agy --dangerously-skip-permissions /commit") == .run("agy --conversation s1 --dangerously-skip-permissions"))
+        #expect(plan("agy --model fast --prompt-interactive=go") == .run("agy --conversation s1 --model fast"))
+        #expect(plan("claude --brand-new --model opus") == .run("claude --resume s1 --brand-new --model opus"))
+        #expect(plan("claude --model=opus --effort=high") == .run("claude --resume s1 --model=opus --effort=high"))
+        // One-shot runs, however they're written.
+        #expect(plan("grok --single=\"delete old migrations\"") == .prefill("grok --single=\"delete old migrations\""))
+        #expect(plan("grok --prompt-file=tasks.md") == .prefill("grok --prompt-file=tasks.md"))
+        #expect(AgentCatalog.isOneShotRun(ancestors: [["claude", "--print=x"]]))
+        // Another fresh worktree isn't where the work was.
+        #expect(plan("codex --worktree --yolo") == .run("codex resume s1 --yolo"))
+    }
+
+    @Test func oneAgentsConversationIsntAnothers() throws {
+        var spec = TerminalSpec(cwd: "/p", sessionID: "c1")
+        spec.sessionAgent = "claude"
+        spec.typedAgent = "claude"
+        #expect(spec.sessionIsTyped)
+        spec.typedAgent = "codex"
+        #expect(!spec.sessionIsTyped)
+        // Saved before this was kept.
+        spec.sessionAgent = nil
+        #expect(spec.sessionIsTyped)
     }
 }

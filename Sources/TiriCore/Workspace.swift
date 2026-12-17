@@ -36,6 +36,8 @@ public struct TerminalSpec: Codable, Hashable, Sendable {
     public var typedFlags: String?
     /// Where the agent here keeps its settings, when its hooks say that's not the usual place.
     public var configDirectory: String?
+    /// The agent those two came from. At a shell's prompt another one can follow it.
+    public var sessionAgent: String?
     /// The terminal ▶ and ⌃⌥N type into. One per workspace, found again after a relaunch.
     public var runsFiles: Bool?
     /// The folder whose Start ran here, before starts were a workspace's list. Picked up as that folder's start.
@@ -57,6 +59,8 @@ public struct TerminalSpec: Codable, Hashable, Sendable {
         self.title = title
         self.sessionID = sessionID
     }
+    /// Whether the conversation and settings folder kept here are those of the agent typed at this shell.
+    public var sessionIsTyped: Bool { sessionAgent == nil || sessionAgent == typedAgent }
     /// What was typed at this shell to start the agent running here, as far as it's worth typing again.
     public var typedCommand: String? {
         typedAgent.map { agent in (typedFlags.map { $0.isEmpty ? agent : agent + " " + $0 }) ?? agent }
@@ -752,6 +756,10 @@ public struct Workspace: Codable, Hashable, Identifiable, Sendable {
             spec.path = path
             peek?.content = .file(spec)
             if let id = peek?.id { changed.append(id) }
+        }
+        // A note on a commit is about the file as it was named there.
+        for index in review.indices where review[index].commit == nil {
+            if let path = moved(review[index].path) { review[index].path = path }
         }
         return changed
     }

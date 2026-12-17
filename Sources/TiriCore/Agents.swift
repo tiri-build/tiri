@@ -199,7 +199,7 @@ public enum AgentCatalog {
                 let name = (token as NSString).lastPathComponent.lowercased()
                 guard let profile = all.first(where: { $0.executableNames.contains(name) || $0.pathFragments.contains(where: token.lowercased().contains) }) else { continue }
                 let rest = commandLine.dropFirst(index + 1)
-                return rest.contains(where: profile.oneShotFlags.contains) || rest.first.map(profile.oneShotSubcommands.contains) == true
+                return AgentFlags.has(profile.oneShotFlags, in: rest) || rest.first.map(profile.oneShotSubcommands.contains) == true
             }
         }
         return false

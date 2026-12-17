@@ -40,7 +40,14 @@ extension FileTreeController {
     }
 
     nonisolated private static func carryOut(_ moves: [FileMoving.Move]) -> (moved: [FileMoving.Move], problems: [FileMoving.Problem]) {
-        guard let first = moves.first, let connection = RemoteRegistry.shared.connection(forLocal: first.to) else { return FileMoving.perform(moves) }
+        guard let first = moves.first else { return ([], []) }
+        guard let connection = RemoteRegistry.shared.connection(forLocal: first.to) else {
+            // Moving only the copy that's here would look as if the server had done it.
+            guard !first.to.hasPrefix(RemoteMirror.root + "/") else {
+                return ([], moves.map { .failed(($0.from as NSString).lastPathComponent, String(localized: "Not connected.")) })
+            }
+            return FileMoving.perform(moves)
+        }
         var moved: [FileMoving.Move] = []
         var problems: [FileMoving.Problem] = []
         for move in moves {
@@ -51,6 +58,7 @@ extension FileTreeController {
                 continue
             }
             if result.succeeded {
+                connection.follow(from: from, to: to)
                 connection.refresh([from, to])
                 moved.append(move)
             } else if result.status == FileMoving.takenStatus {

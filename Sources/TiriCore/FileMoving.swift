@@ -30,8 +30,11 @@ public enum FileMoving {
     /// What dropping these on a folder comes to: not what's there already, and not what's inside something
     /// else being moved, which goes with it.
     public static func plan(_ sources: [String], into folder: String) -> (moves: [Move], problems: [Problem]) {
-        let destination = (folder as NSString).standardizingPath
-        let paths = Array(NSOrderedSet(array: sources.map { ($0 as NSString).standardizingPath })) as? [String] ?? []
+        // As they're written: `standardizingPath` makes `/private/tmp` into `/tmp`, which is another path to an open
+        // tab and to a server's connection.
+        func plain(_ path: String) -> String { path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path }
+        let destination = plain(folder)
+        let paths = Array(NSOrderedSet(array: sources.map(plain))) as? [String] ?? []
         var moves: [Move] = []
         var problems: [Problem] = []
         for path in paths where !paths.contains(where: { path.hasPrefix($0 + "/") }) {

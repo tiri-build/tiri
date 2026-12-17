@@ -853,7 +853,7 @@ final class FileTreeController: NSObject, NSOutlineViewDataSource, NSOutlineView
             let model = model
             let oldPath = node.path
             Task.detached(priority: .userInitiated) {
-                let result = connection.perform("mv -- \(ShellQuote.quote(from)) \(ShellQuote.quote(to))", affecting: [from, to])
+                let result = connection.perform("mv -- \(ShellQuote.quote(from)) \(ShellQuote.quote(to))", affecting: [from, to], moved: (from, to))
                 await MainActor.run {
                     switch result {
                     case .success:
@@ -1209,6 +1209,8 @@ extension AppModel {
             changed += workspaces[index].retargetFiles(from: old, to: new)
         }
         // Their viewers still point at the old path, so they reopen on next display.
+        // A server's connection keeps what's open up to date, and empties what isn't.
+        remote.syncOpenFiles()
         for id in changed {
             moveUnsavedEdits(of: id)
             let hadEdits = controllers[id]?.isDirty == true
