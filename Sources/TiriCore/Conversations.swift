@@ -232,7 +232,7 @@ public enum Conversations {
             let content = String(match.1).trimmingCharacters(in: .newlines)
             let lines = content.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
             let shown = lines.map { $0.allSatisfy(\.isWhitespace) ? "\u{A0}" : MarkdownRenderer.escapeText(String($0)) }.joined(separator: "\n")
-            folded += "\n\n<details><summary>Pasted text, \(lines.count) lines</summary>\n<pre><code>\(shown)</code></pre>\n</details>"
+            folded += "\n\n<details><summary>Pasted text, \(lines.count) \(lines.count == 1 ? "line" : "lines")</summary>\n<pre><code>\(shown)</code></pre>\n</details>"
         }
         if !folded.isEmpty { text = text.replacing(pattern, with: "") }
         return folded
@@ -322,7 +322,7 @@ public enum Conversations {
             body = String(decoding: Array(body.utf8.suffix(limit)), as: UTF8.self)
             // From the start of a turn, so that the layout holds.
             if let start = [youMark, agentMark].compactMap({ body.range(of: "\n\n" + $0)?.lowerBound }).min() { body = String(body[start...]) }
-            note = "\n\n*This is a long one, so only its end is here.*"
+            note = "\n\n*" + ConversationWords.onlyTheEnd + "*"
         }
         let place = summary.cwd.map { " · `" + $0 + "`" } ?? ""
         let formatter = ISO8601DateFormatter()

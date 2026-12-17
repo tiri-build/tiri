@@ -2017,3 +2017,9 @@
 "Files removed on the server may still be listed." = "服务器上已删除的文件可能仍会列出。";
 "Couldn't refresh %@" = "无法刷新“%@”";
 "%@ didn't list it." = "%@ 没有列出其内容。";
+"Pasted text, 1 line" = "粘贴的文本，1 行";
+"Pasted text, %lld lines" = "粘贴的文本，%lld 行";
+"Pasted text" = "粘贴的文本";
+"This is a long one, so only its end is here." = "这段对话很长，这里只有结尾部分。";
+"Attached: " = "附件：";
+"You" = "你";

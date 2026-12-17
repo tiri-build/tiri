@@ -67,7 +67,7 @@ import Testing
         #expect(text.contains("## You\n\nWhat does this say?\n\n<details><summary>Pasted text, 3 lines</summary>\n<pre><code>line one\n\u{A0}\n&lt;b&gt;two&lt;/b&gt;</code></pre>\n</details>"))
         let page = MarkdownRenderer.page(markdown: text, baseHref: nil)
         #expect(page.contains("<details><summary>Pasted text, 3 lines</summary>\n<pre><code>line one\n\u{A0}\n&lt;b&gt;two&lt;/b&gt;</code></pre>\n</details>"))
-        #expect(text.contains("## You\n\n[Pasted text]\n\n<details><summary>Pasted text, 1 lines</summary>\n<pre><code>only a paste</code></pre>"))
+        #expect(text.contains("## You\n\n[Pasted text]\n\n<details><summary>Pasted text, 1 line</summary>\n<pre><code>only a paste</code></pre>"))
         #expect(Conversations.readableTitle("[Pasted text]") == "Pasted something")
         #expect(Conversations.readableTitle("[Pasted text]\n\n<details><summary>Pasted text, 2 lines</summary>\n<pre><code>Error in &lt;main&gt;: no such file\nline two</code></pre>\n</details>") == "Error in <main>: no such file")
         let pastedOnly = try #require(Conversations.summary(agent: "claude", file: "/h/p.jsonl", date: Date(), head: lines([chat[5]])))

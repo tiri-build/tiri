@@ -73,13 +73,13 @@ extension MarkdownRenderer.Fragments {
             }
             if turn.open, !turn.bubble {
                 if let heading = block as? Heading {
-                    html += "<div class=\"speaker\">\(MarkdownRenderer.escapeText(heading.plainText))</div>"
+                    html += "<div class=\"speaker\">\(MarkdownRenderer.escapeText(heading.plainText == "You" ? String(localized: "You") : heading.plainText))</div>"
                     continue
                 }
                 html += "<div class=\"bubble\">"
                 turn.bubble = true
             }
-            var piece = blockHTML(block, lineOffset: lineOffset, tall: tall)
+            var piece = ConversationWords.shown(blockHTML(block, lineOffset: lineOffset, tall: tall), of: block)
             if didNext {
                 piece = "<div class=\"did\">\(piece)</div>"
                 didNext = false
