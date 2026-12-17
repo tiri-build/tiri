@@ -74,6 +74,16 @@ final class PaletteModel {
     var heading: String?
     /// It closed without an answer: Esc, a click elsewhere, or another palette taking its place.
     @ObservationIgnored var onCancel: (() -> Void)?
+    /// Goes up when the keyboard was about to go to something underneath, so the field takes it back.
+    var focusRequests = 0
+
+    /// Whether what it lists is this workspace's, and means nothing in another.
+    var listsWorkspace: Bool {
+        switch mode {
+        case .files, .search, .goToLine, .symbols, .workspaceSymbols: true
+        case .commands, .prompt, .choices, .dynamic: false
+        }
+    }
 
     init(mode: Mode, model: AppModel, initialQuery: String = "") {
         self.mode = mode
@@ -726,6 +736,12 @@ struct PaletteView: View {
             focused = true
             // In a window where it's the first thing to appear in a while, once isn't always enough.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { focused = true }
+        }
+        .onChange(of: palette.focusRequests) {
+            // Setting what's already set does nothing, and it can be set with the keyboard elsewhere.
+            if focused, (NSApp.keyWindow?.firstResponder as? NSTextView)?.isFieldEditor == true { return }
+            focused = false
+            DispatchQueue.main.async { focused = true }
         }
         .onChange(of: focused) { _, isFocused in
             guard isFocused, palette.typesAfterQuery else { return }

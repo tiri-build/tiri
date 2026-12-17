@@ -904,6 +904,11 @@ final class AppModel {
     func requestFocus() {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
+            // The palette is in front of everything that asks, and typing goes on in it.
+            if let palette = self.palette {
+                palette.focusRequests += 1
+                return
+            }
             if let peek = self.active.peek, self.peekHasKeyboard {
                 self.controller(for: peek.id)?.focus()
                 return
@@ -1992,6 +1997,8 @@ final class AppModel {
             workspaces[index].dismissPeek()
         }
         find = nil
+        // Results from the workspace being left would open in the one arrived at.
+        if palette?.listsWorkspace == true { closePalette(restoreFocus: false) }
         activeID = id
         windowWorkspaces[currentWindow] = id
         pruneLives()
