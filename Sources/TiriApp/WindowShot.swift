@@ -12,6 +12,12 @@ extension AppModel {
         guard let window, let content = window.contentView else { return .failure(id: request.id, "There's no window to take a picture of.") }
         let folder = (RemoteMirror.root as NSString).deletingLastPathComponent + "/Screenshots"
         let path = request.args["path"]?.stringValue ?? folder + "/window-\(Int(Date().timeIntervalSince1970 * 1000)).png"
+        // Glass draws nothing into a picture and turns the words on it black, so it's solid for as long as this takes.
+        let display = AccessibilityDisplay.shared, pretended = display.pretendedForTest
+        display.pretendForTest((pretended + ["transparency"]).joined(separator: ","))
+        defer { display.pretendForTest(pretended.isEmpty ? "none" : pretended.joined(separator: ",")) }
+        // Terminals take that as a change of settings, drawing on the graphics chip again, so it comes before they're asked not to.
+        try? await Task.sleep(for: .milliseconds(50))
         // A terminal drawn by the graphics chip keeps its text in a layer no view can draw from. The CPU draws
         // the same text where the picture can see it, so it's used for as long as the picture takes.
         let onMetal = terminalControllers.filter { $0.terminalView.isUsingMetalRenderer }
@@ -21,35 +27,24 @@ extension AppModel {
         content.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
         try? await Task.sleep(for: .milliseconds(250))
-        let image: NSImage? = await withCheckedContinuation { continuation in
-            WindowPicture.take(CGRect(origin: .zero, size: content.bounds.size), of: window) { image in
+        // The window's picture leaves terminals' text out, so each terminal draws its own for its place in it.
+        let texts = terminalControllers.compactMap { terminal -> (view: NSView, image: NSImage)? in
+            let view = terminal.terminalView
+            guard view.window === window, !view.isHiddenOrHasHiddenAncestor, view.bounds.width > 1, view.bounds.height > 1,
+                  let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+            view.cacheDisplay(in: view.bounds, to: rep)
+            let text = NSImage(size: view.bounds.size)
+            text.addRepresentation(rep)
+            return (view, text)
+        }
+        let taken: NSImage? = await withCheckedContinuation { continuation in
+            WindowPicture.take(CGRect(origin: .zero, size: content.bounds.size), of: window, drawn: texts) { image in
                 nonisolated(unsafe) let shot = image
                 continuation.resume(returning: shot)
             }
         }
-        // The window's picture leaves terminals' text out, so each terminal draws its own and it's laid over its place.
-        let withText = image.map { picture in
-            let root = content.superview ?? content
-            let whole = NSImage(size: picture.size)
-            whole.lockFocus()
-            picture.draw(in: CGRect(origin: .zero, size: picture.size))
-            for terminal in terminalControllers {
-                let view = terminal.terminalView
-                guard view.window === window, !view.isHiddenOrHasHiddenAncestor, view.bounds.width > 1, view.bounds.height > 1,
-                      let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
-                view.cacheDisplay(in: view.bounds, to: rep)
-                // Both count from the bottom left here: the picture is the content's size, and the content sits at the bottom of the frame.
-                let inRoot = view.convert(view.bounds, to: root)
-                let fromBottom = root.isFlipped ? CGRect(x: inRoot.minX, y: root.bounds.height - inRoot.maxY, width: inRoot.width, height: inRoot.height) : inRoot
-                let text = NSImage(size: view.bounds.size)
-                text.addRepresentation(rep)
-                text.draw(in: fromBottom)
-            }
-            whole.unlockFocus()
-            return whole
-        }
         for terminal in onMetal { try? terminal.terminalView.setUseMetal(true) }
-        guard let image = withText, let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
+        guard let image = taken, let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
               let png = bitmap.representation(using: .png, properties: [:]) else {
             return .failure(id: request.id, "Couldn't take a picture of the window.")
         }

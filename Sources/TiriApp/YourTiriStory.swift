@@ -280,13 +280,12 @@ struct ChangeMarkingOverlay: View {
 /// back underneath, and web views keep everything to themselves, so they're asked one at a time.
 @MainActor
 enum WindowPicture {
-    /// `box` is measured from the top left of the window's content.
-    static func take(_ box: CGRect, of window: NSWindow, done: @escaping (NSImage?) -> Void) {
+    /// `box` is measured from the top left of the window's content. `drawn` are views that draw nothing into the
+    /// window's picture, with what they show.
+    static func take(_ box: CGRect, of window: NSWindow, drawn: [(view: NSView, image: NSImage)] = [], done: @escaping (NSImage?) -> Void) {
         guard let content = window.contentView else { return done(nil) }
         // The toolbar is drawn by the frame around the content, so the picture is taken of that frame.
         let root = content.superview ?? content
-        guard let rep = root.bitmapImageRepForCachingDisplay(in: root.bounds) else { return done(nil) }
-        root.cacheDisplay(in: root.bounds, to: rep)
         let size = root.bounds.size
         /// From top-left measurements to a view's own, and back: the same flip either way.
         func flip(_ rect: CGRect, in view: NSView) -> CGRect {
@@ -295,9 +294,21 @@ enum WindowPicture {
         let wanted = content.convert(flip(box, in: content), to: root)
         let fromTop = flip(wanted, in: root)
         let webViews = allWebViews(in: content).filter { !$0.isHiddenOrHasHiddenAncestor && $0.convert($0.bounds, to: root).intersects(wanted) }
-        var snapshots: [(CGRect, NSImage)] = []
+        var images = drawn
         var pending = webViews.count
         func finish() {
+            // Each picture stands where its view is, among the other views, so that a Peek, a note or a menu in front
+            // of it is in front of it here too. Put in and taken out at once, so none of it ever reaches the screen.
+            let standIns = images.filter { $0.view.window === window }.map { view, image in
+                let standIn = StandIn(image: image, frame: view.bounds)
+                // Above what WebKit put there, which draws as nothing, and below what Tiri did.
+                let own = view.subviews.last { NSStringFromClass(type(of: $0)).contains(/^_?WK/) }
+                view.addSubview(standIn, positioned: own == nil ? .below : .above, relativeTo: own)
+                return standIn
+            }
+            defer { standIns.forEach { $0.removeFromSuperview() } }
+            guard let rep = root.bitmapImageRepForCachingDisplay(in: root.bounds) else { return done(nil) }
+            root.cacheDisplay(in: root.bounds, to: rep)
             let picture = NSImage(size: size)
             picture.lockFocus()
             window.effectiveAppearance.performAsCurrentDrawingAppearance {
@@ -305,22 +316,30 @@ enum WindowPicture {
                 CGRect(origin: .zero, size: size).fill()
             }
             NSImage(size: size).then { $0.addRepresentation(rep) }.draw(in: CGRect(origin: .zero, size: size))
-            // The picture is drawn from the bottom left, whichever way the frame counts.
-            for (frame, snapshot) in snapshots { snapshot.draw(in: root.isFlipped ? flip(frame, in: root) : frame) }
             picture.unlockFocus()
             guard let whole = picture.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return done(nil) }
-            let drawn = CGFloat(whole.width) / max(size.width, 1)
-            let pixels = CGRect(x: fromTop.minX * drawn, y: fromTop.minY * drawn, width: fromTop.width * drawn, height: fromTop.height * drawn)
+            let scale = CGFloat(whole.width) / max(size.width, 1)
+            let pixels = CGRect(x: fromTop.minX * scale, y: fromTop.minY * scale, width: fromTop.width * scale, height: fromTop.height * scale)
             done(whole.cropping(to: pixels).map { NSImage(cgImage: $0, size: box.size) })
         }
         if pending == 0 { return finish() }
         for webView in webViews {
             webView.takeSnapshot(with: nil) { snapshot, _ in
-                if let snapshot { snapshots.append((webView.convert(webView.bounds, to: root), snapshot)) }
+                if let snapshot { images.append((webView, snapshot)) }
                 pending -= 1
                 if pending == 0 { finish() }
             }
         }
+    }
+
+    private final class StandIn: NSView {
+        private let image: NSImage
+        init(image: NSImage, frame: CGRect) {
+            self.image = image
+            super.init(frame: frame)
+        }
+        required init?(coder: NSCoder) { fatalError("not used") }
+        override func draw(_ dirtyRect: NSRect) { image.draw(in: bounds) }
     }
 
     private static func allWebViews(in view: NSView) -> [WKWebView] {
