@@ -422,7 +422,7 @@ extension AppModel {
         return files.compactMap { known[$0] }
     }
 
-    private func fullText(of conversation: ConversationSummary) async -> Data? {
+    func fullText(of conversation: ConversationSummary) async -> Data? {
         if conversation.destination != nil {
             guard let data = await runForConversations("cat -- \(ShellQuote.quote(conversation.file))", timeout: 300) else { return nil }
             return await Conversations.whole(data, of: conversation) { [weak self] in await self?.runForConversations($0, timeout: 300) }

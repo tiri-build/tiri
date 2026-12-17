@@ -1060,6 +1060,8 @@ final class TiriTerminalView: LocalProcessTerminalView {
         }
     }
 
+    override func copy(_ sender: Any) { copyClean() }
+
     /// A picture on the clipboard reaches an agent as a picture, and a copied file as that file.
     override func paste(_ sender: Any) {
         // A test copy's checks paste from a pasteboard of their own, not what someone copied.

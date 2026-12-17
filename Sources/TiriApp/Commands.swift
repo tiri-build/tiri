@@ -135,6 +135,7 @@ extension AppModel {
             AppCommand(id: "addToAgent", title: "Add to Agent", category: "Agents") { $0.addFrontToAgent() },
             AppCommand(id: "attachToAgent", title: "Add Files or Images to Agent…", category: "Agents") { $0.chooseFilesForAgent() },
             AppCommand(id: "composeToAgent", title: "Write to Agent", category: "Agents", keywords: ["compose", "message", "draft", "prompt"]) { $0.composeToAgent() },
+            AppCommand(id: "copyLastReply", title: "Copy Last Reply", category: "Agents", keywords: ["copy", "answer", "markdown", "response", "复制", "拷贝"]) { $0.copyLastReply() },
             AppCommand(id: "addReviewComment", title: "Note: Add One Here", category: "Agents") { $0.beginReviewComment() },
             AppCommand(id: "sendReview", title: "Note: Send Notes to Agent", category: "Agents") { $0.sendReview() },
             AppCommand(id: "conversations", title: "Past Conversations…", category: "Agents") { $0.openConversationPicker() },

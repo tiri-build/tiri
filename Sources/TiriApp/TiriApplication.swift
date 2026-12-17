@@ -195,6 +195,7 @@ struct TiriMenus: Commands {
             item("findReplace")
             Divider()
             item("composeToAgent")
+            item("copyLastReply")
         }
         CommandMenu("Go") {
             item("quickOpen")

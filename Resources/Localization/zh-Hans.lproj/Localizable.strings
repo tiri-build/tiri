@@ -2023,3 +2023,6 @@
 "This is a long one, so only its end is here." = "这段对话很长，这里只有结尾部分。";
 "Attached: " = "附件：";
 "You" = "你";
+"Copy Last Reply" = "复制上一条回复";
+"Nothing to copy from %@ yet" = "%@ 还没有可复制的内容";
+"Copied %@'s last reply" = "已复制 %@ 的上一条回复";
