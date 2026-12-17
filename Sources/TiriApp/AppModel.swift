@@ -272,7 +272,7 @@ final class AppModel {
     @ObservationIgnored var lastOpenMilliseconds: Double?
     @ObservationIgnored private var openInFlight: (item: ItemID, started: Double)?
     @ObservationIgnored var groupHosts: [GroupID: WeakView] = [:]
-    @ObservationIgnored private var controllers: [ItemID: ItemController] = [:]
+    @ObservationIgnored var controllers: [ItemID: ItemController] = [:]
     @ObservationIgnored var restoredItems: Set<ItemID> = []
     /// Tabs of a closed workspace: their unsaved edits wait for it to be reopened.
     @ObservationIgnored var keptEdits: Set<ItemID> = []

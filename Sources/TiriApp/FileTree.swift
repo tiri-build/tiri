@@ -220,7 +220,7 @@ final class FileTreeController: NSObject, NSOutlineViewDataSource, NSOutlineView
         outline.action = #selector(rowClicked)
         outline.doubleAction = #selector(rowDoubleClicked)
         outline.setDraggingSourceOperationMask(.copy, forLocal: false)
-        outline.setDraggingSourceOperationMask([.copy], forLocal: true)
+        outline.setDraggingSourceOperationMask([.copy, .move], forLocal: true)
         // Files from Finder land in the folder they're dropped on.
         outline.registerForDraggedTypes([.fileURL])
         // Growing it to fit an expanded row scrolled the whole tree sideways.
@@ -473,7 +473,7 @@ final class FileTreeController: NSObject, NSOutlineViewDataSource, NSOutlineView
         }
     }
 
-    private func findLoaded(_ path: String) -> FileNode? {
+    func findLoaded(_ path: String) -> FileNode? {
         for root in roots where path == root.path || path.hasPrefix(root.path + "/") {
             var node = root
             if path == root.path { return root }
@@ -869,10 +869,7 @@ final class FileTreeController: NSObject, NSOutlineViewDataSource, NSOutlineView
         do {
             try FileManager.default.moveItem(atPath: node.path, toPath: destination)
             model?.fileRenamed(from: node.path, to: destination)
-            // A renamed folder stays as open as it was.
-            let moved = expanded.filter { $0 == node.path || $0.hasPrefix(node.path + "/") }
-            expanded.subtract(moved)
-            expanded.formUnion(moved.map { destination + $0.dropFirst(node.path.count) })
+            keepExpansion(from: node.path, to: destination)
         } catch {
             model?.showToast(title: String(localized: "Couldn't rename \(node.name)"), detail: error.localizedDescription,
                              symbol: "exclamationmark.triangle", tint: .orange)
@@ -880,6 +877,13 @@ final class FileTreeController: NSObject, NSOutlineViewDataSource, NSOutlineView
         if let parent = node.parent { refreshNow(parent) }
         // It may sort somewhere else now. The selection goes with it, so the next key means this file.
         if FileManager.default.fileExists(atPath: destination) { reveal(path: destination, expand: false, quiet: true) }
+    }
+
+    /// A folder renamed or moved stays as open as it was.
+    func keepExpansion(from old: String, to new: String) {
+        let moved = expanded.filter { $0 == old || $0.hasPrefix(old + "/") }
+        expanded.subtract(moved)
+        expanded.formUnion(moved.map { new + $0.dropFirst(old.count) })
     }
 
     private func create(_ kind: FileNode.PendingKind, name: String, in parent: FileNode) {
@@ -1205,7 +1209,13 @@ extension AppModel {
             changed += workspaces[index].retargetFiles(from: old, to: new)
         }
         // Their viewers still point at the old path, so they reopen on next display.
-        for id in changed { discardController(id) }
+        for id in changed {
+            moveUnsavedEdits(of: id)
+            let hadEdits = controllers[id]?.isDirty == true
+            discardController(id)
+            // Made again now, so its tab still shows it has changes.
+            if hadEdits { _ = controller(for: id) }
+        }
         controllerRevision += 1
         scheduleSave()
     }

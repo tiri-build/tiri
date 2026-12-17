@@ -37,17 +37,23 @@ extension FileTreeController {
     }
 
     func outlineView(_ outlineView: NSOutlineView, validateDrop info: NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {
-        // Rows dragged inside the explorer go to terminals and agents. Moving them about isn't this.
-        guard (info.draggingSource as? NSView) !== outline, let folder = dropFolder(for: item) else { return [] }
+        guard let folder = dropFolder(for: item) else { return [] }
+        let inside = (info.draggingSource as? NSView) === outline
+        let operation = inside ? moveOperation(info, onto: folder) : .copy
+        guard operation != [] else { return [] }
         // The whole folder lights up, wherever in it the pointer is.
         outlineView.setDropItem(head(of: folder), dropChildIndex: NSOutlineViewDropOnItemIndex)
-        return .copy
+        return operation
     }
 
     func outlineView(_ outlineView: NSOutlineView, acceptDrop info: NSDraggingInfo, item: Any?, childIndex index: Int) -> Bool {
         let urls = info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
         guard !urls.isEmpty, let folder = dropFolder(for: item) else { return false }
-        receive(urls.map(\.path), into: folder)
+        if (info.draggingSource as? NSView) === outline, info.draggingSourceOperationMask.contains(.move) {
+            move(urls.map(\.path), into: folder)
+        } else {
+            receive(urls.map(\.path), into: folder)
+        }
         return true
     }
 
@@ -114,16 +120,23 @@ extension FileTreeController {
 
     /// A drop of what's on the test pasteboard on the row showing this path, through the same two
     /// questions AppKit asks of a real one. What it says is what the pointer would have shown.
-    func dropForTest(on path: String?) -> String {
+    /// `inside` is a drag of the rows that are selected here, as ⌘C would put them there.
+    func dropForTest(on path: String?, inside: Bool = false, option: Bool = false) -> String {
+        if inside { copySelectedFiles() }
         let drag = TestDrag(pasteboard: Self.pasteboard)
+        if inside {
+            drag.draggingSource = outline
+            drag.draggingSourceOperationMask = option ? .copy : [.copy, .move]
+        }
         var row: Any? = nil
         if let path {
             reveal(path: path, expand: false, quiet: true)
             row = selectedNodes().first.map(head)
         }
         let operation = outlineView(outline, validateDrop: drag, proposedItem: row, proposedChildIndex: NSOutlineViewDropOnItemIndex)
-        guard operation == .copy else { return "refused" }
-        return outlineView(outline, acceptDrop: drag, item: row, childIndex: NSOutlineViewDropOnItemIndex) ? "copied" : "refused"
+        guard operation != [] else { return "refused" }
+        guard outlineView(outline, acceptDrop: drag, item: row, childIndex: NSOutlineViewDropOnItemIndex) else { return "refused" }
+        return operation == .move ? "moved" : "copied"
     }
 
     /// Copies them in away from the main thread, then shows and selects what arrived.
@@ -159,11 +172,11 @@ final class TestDrag: NSObject, NSDraggingInfo {
     let draggingPasteboard: NSPasteboard
     init(pasteboard: NSPasteboard) { draggingPasteboard = pasteboard }
     var draggingDestinationWindow: NSWindow? { nil }
-    var draggingSourceOperationMask: NSDragOperation { .copy }
+    var draggingSourceOperationMask: NSDragOperation = .copy
     var draggingLocation: NSPoint { .zero }
     var draggedImageLocation: NSPoint { .zero }
     var draggedImage: NSImage? { nil }
-    var draggingSource: Any? { nil }
+    var draggingSource: Any?
     var draggingSequenceNumber: Int { 1 }
     var draggingFormation: NSDraggingFormation = .default
     var animatesToDestination = false

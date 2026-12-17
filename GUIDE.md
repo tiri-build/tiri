@@ -472,7 +472,7 @@ Terminals, files and pages are all tabs. Drag tabs to reorder them, move them be
 
 The sidebar's sections (Explorer, Changes, Agents, Notes, Open Items) each fold when you click their names. Tiri remembers which are folded, and the open sections take the room.
 
-In the explorer, a single click previews a file and a double-click keeps it open. Enter renames, Space previews, ⌘↓ opens and ⌘⌫ moves to the Trash. Drag a file into a terminal to insert its shell-quoted path.
+In the explorer, a single click previews a file and a double-click keeps it open. Enter renames, Space previews, ⌘↓ opens and ⌘⌫ moves to the Trash. Drag a file into a terminal to insert its shell-quoted path, or onto another folder to move it there. Holding ⌥ copies it instead. Open tabs follow a file that moves, with anything unsaved in them, **Undo** puts it back, and a file never replaces another of the same name.
 
 Files copied in Finder paste into the explorer: select a folder and press ⌘V, or drop them on it. Dropped on a file, they go in beside it. They're copies, and a name that's taken gets “copy”, as in Finder. ⌘C copies the selected files themselves, for Finder or another folder here. A folder on a server takes them too: they're sent over your connection, and what's already on that server is copied there.
 

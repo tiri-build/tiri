@@ -2027,3 +2027,8 @@
 "Nothing to copy from %@ yet" = "%@ 还没有可复制的内容";
 "Copied %@'s last reply" = "已复制 %@ 的上一条回复";
 "Restored from %@" = "恢复自 %@";
+"%@ already has %@." = "“%@”中已有“%@”。";
+"Couldn't move that" = "无法移动该项目";
+"Couldn't move %lld of those" = "其中 %lld 项无法移动";
+"Moved %@ to %@" = "已将“%@”移到“%@”";
+"Moved %lld items to %@" = "已将 %lld 个项目移到“%@”";

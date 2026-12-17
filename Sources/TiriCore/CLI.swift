@@ -424,8 +424,13 @@ public enum CLIParser {
             return request("dev.drag", ["from": .array([.double(numbers[0]), .double(numbers[1])]), "to": .array([.double(numbers[2]), .double(numbers[3])])])
         case "dev-drop":
             // Drops what's on the test pasteboard on the explorer row of a path, or below the rows with none.
-            guard args.count <= 1 else { throw UsageError("usage: tiri dev-drop [<path>]   (test copies only)") }
-            return request("dev.drop", args.first.map { ["path": .string(Self.absolute($0, environment))] } ?? [:])
+            // `--inside` drops the explorer's own selected rows instead, and `--option` as with ⌥ held.
+            let paths = args.filter { !$0.hasPrefix("--") }
+            guard paths.count <= 1 else { throw UsageError("usage: tiri dev-drop [<path>] [--inside [--option]]   (test copies only)") }
+            var payload: [String: JSONValue] = paths.first.map { ["path": .string(Self.absolute($0, environment))] } ?? [:]
+            if args.contains("--inside") { payload["inside"] = .bool(true) }
+            if args.contains("--option") { payload["option"] = .bool(true) }
+            return request("dev.drop", payload)
 
         case "dev-key":
             // `tiri dev-key 9 cmd v` is ⌘V: modifiers joined by commas, then the character the key types.

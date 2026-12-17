@@ -1481,7 +1481,8 @@ enum ControlHandler {
                 guard box.draggingEntered(drag) == .copy else { return .object(["result": .string("refused")]) }
                 return .object(["result": .string(box.performDragOperation(drag) ? "attached" : "refused")])
             }
-            return .object(["result": .string(model.fileTree.dropForTest(on: request.args["path"]?.stringValue.map { model.aliasedPath($0) }))])
+            return .object(["result": .string(model.fileTree.dropForTest(on: request.args["path"]?.stringValue.map { model.aliasedPath($0) },
+                                                                              inside: request.args["inside"]?.boolValue == true, option: request.args["option"]?.boolValue == true))])
 
         case "dev.browser":
             // What a test copy would have opened in a browser: it never opens one.
