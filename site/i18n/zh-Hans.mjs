@@ -2,11 +2,11 @@
 // Words for Tiri's own parts are the app's (Resources/Localization, and GLOSSARY.md there): keep them the same.
 export default {
   /* ---------- every page: head, top bar, footer ---------- */
-  "Tiri: keep your agent, get everything around it": "Tiri：智能体不用换，配套一应俱全",
+  "Tiri: keep your agent, get everything around it": "Tiri：智能体不用换，该有的全都有",
   "A Mac workspace for Claude Code, Codex and Grok. They run untouched in their real terminals, with files, diffs, pages and review beside them. And Tiri improves itself when you ask.":
     "为 Claude Code、Codex 和 Grok 打造的 Mac 工作区。它们原样跑在真正的终端里，文件、差异和网页就在一旁，随手就能审阅。你说一声，Tiri 还能自我改进。",
   "Keep your agent. Get everything around it. A Mac workspace for coding agents. Change it by asking, down to its source.":
-    "智能体不用换，配套一应俱全。为编程智能体打造的 Mac 工作区。说一句就能改，连源代码也不例外。",
+    "智能体不用换，该有的全都有。为编程智能体打造的 Mac 工作区。说一句就能改，连源代码也不例外。",
   "Tiri home": "Tiri 首页",
   "Sections": "页面导航",
   "Compare": "对比",
@@ -23,7 +23,7 @@ export default {
 
   /* ---------- the first screen ---------- */
   "Keep your agent. ": "智能体不用换，",
-  "Get everything around it.": "配套一应俱全。",
+  "Get everything around it.": "该有的全都有。",
   "Download for Mac": "下载 Mac 版",
   "Free, with no account. macOS 26, Apple silicon.": "免费，不用注册。需要搭载 Apple 芯片的 Mac 和 macOS 26。",
   "A film of Tiri at work, playing by itself. The chapters say what each part shows.": "一段自动播放的演示视频，展示 Tiri 实际用起来的样子。各章节的标题说明每一段演示了什么。",
