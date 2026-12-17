@@ -517,6 +517,7 @@ final class AppModel {
         for index in workspaces.indices where workspaces[index].heldPeek != nil { workspaces[index].keepHeldPeek() }
         _ = keepAllUnsavedEdits()
         saveNow()
+        for terminal in openTerminals { terminal.controller.saveScreen() }
         editorBridge.stop()
         remote.prepareForQuit()
         for controller in controllers.values { controller.teardown() }
@@ -706,11 +707,11 @@ final class AppModel {
     /// command, or for one typed at a prompt, what's typed into a fresh shell. Nil for anything else.
     func resumePlan(for id: ItemID) -> (launch: String?, prefill: String?)? {
         guard case .terminal(let spec)? = anyItem(id)?.content else { return nil }
-        if spec.isShell, let typed = spec.typedAgent {
-            guard case .run(let command) = TerminalRestore.plan(for: typed, sessionID: spec.sessionID, resume: settings.terminalResume, enabled: true) else { return nil }
+        if spec.isShell, let typed = spec.typedCommand {
+            guard case .run(let command) = TerminalRestore.plan(for: typed, sessionID: spec.sessionID, configDirectory: spec.configDirectory, resume: settings.terminalResume, enabled: true) else { return nil }
             return (nil, command + "\r")
         }
-        guard case .run(let command) = TerminalRestore.plan(for: spec.command, sessionID: spec.sessionID, resume: settings.terminalResume, enabled: true),
+        guard case .run(let command) = TerminalRestore.plan(for: spec.command, sessionID: spec.sessionID, configDirectory: spec.configDirectory, resume: settings.terminalResume, enabled: true),
               command != spec.command else { return nil }
         return (command, nil)
     }
@@ -730,15 +731,15 @@ final class AppModel {
                 launch = nil
                 // Started with a command, it's still that command running: an agent stays an agent.
                 attachedTo = spec.isShell ? nil : spec.command
-            } else if restored, spec.isShell, let typed = spec.typedAgent {
+            } else if restored, spec.isShell, let typed = spec.typedCommand {
                 // Typed at a prompt, so the prompt should still be there after it exits.
-                if case .run(let command) = TerminalRestore.plan(for: typed, sessionID: spec.sessionID, resume: settings.terminalResume,
+                if case .run(let command) = TerminalRestore.plan(for: typed, sessionID: spec.sessionID, configDirectory: spec.configDirectory, resume: settings.terminalResume,
                                                                  enabled: settings.terminalRestoreWithResume) {
                     launch = nil
                     prefill = command + "\r"
                 }
             } else if restored {
-                switch TerminalRestore.plan(for: spec.command, sessionID: spec.sessionID,
+                switch TerminalRestore.plan(for: spec.command, sessionID: spec.sessionID, configDirectory: spec.configDirectory,
                                             resume: settings.terminalResume,
                                             enabled: settings.terminalRestoreWithResume) {
                 case .shell:
@@ -755,6 +756,8 @@ final class AppModel {
             let terminal = TerminalController(itemID: id, spec: spec, launchCommand: launch, attachedTo: attachedTo, prefill: prefill,
                                               workspaceID: workspaceID, model: self)
             adoptRestoredStatus(terminal, id: id)
+            // Nothing survives a reboot, so what it showed comes back from what was kept. An agent resumed shows it all itself.
+            if restored, attachedTo == nil, launch == nil, prefill?.hasSuffix("\r") != true, !TerminalSessions.isAlive(id) { terminal.savedScreen = SavedScreens.read(id) }
             controller = terminal
         case .file(let spec):
             // On a server and not here yet. The viewer depends on what's in it, so it waits.
@@ -1551,11 +1554,12 @@ final class AppModel {
     }
 
     /// What's running at a shell's prompt, so it can be picked up again after a reboot.
-    func terminalTypedAgentChanged(item: ItemID, agent: String?) {
+    func terminalTypedAgentChanged(item: ItemID, agent: String?, flags: String? = nil) {
         guard let index = workspaces.firstIndex(where: { $0.item(item) != nil }) else { return }
         workspaces[index].updateItem(item) { item in
-            if case .terminal(var spec) = item.content, spec.isShell, spec.typedAgent != agent {
+            if case .terminal(var spec) = item.content, spec.isShell, spec.typedAgent != agent || spec.typedFlags != flags {
                 spec.typedAgent = agent
+                spec.typedFlags = flags
                 item.content = .terminal(spec)
             }
         }
@@ -1708,7 +1712,7 @@ final class AppModel {
     }
 
     func handleHookReport(item id: ItemID, tool: String?, state: String?, message: String?, session: String?,
-                          turn: String? = nil, prompt: String? = nil, activity: String? = nil, files: [String] = []) {
+                          config: String? = nil, turn: String? = nil, prompt: String? = nil, activity: String? = nil, files: [String] = []) {
         if let tool, case .terminal(let spec)? = anyItem(id)?.content, !spec.acceptsHook(from: tool) { return }
         if turn == AgentHookEvent.Turn.start.rawValue { (existingController(for: id) as? TerminalController)?.heardTurnStart() }
         if turn != nil || activity != nil || !files.isEmpty {
@@ -1732,8 +1736,9 @@ final class AppModel {
         if let session, !session.isEmpty {
             if let index = workspaces.firstIndex(where: { $0.item(id) != nil }) {
                 workspaces[index].updateItem(id) { item in
-                    if case .terminal(var spec) = item.content, spec.sessionID != session {
+                    if case .terminal(var spec) = item.content, spec.sessionID != session || spec.configDirectory != config {
                         spec.sessionID = session
+                        spec.configDirectory = config
                         item.content = .terminal(spec)
                     }
                 }
@@ -1848,6 +1853,7 @@ final class AppModel {
         if let path = notebookPath(of: id), otherTab(showing: path, than: id) == nil { notebookKernels.stopIfUnused(path: path) }
         updateWorkspace(containing: id) { $0.close(id) }
         AgentStatusRecords.remove(id)
+        SavedScreens.remove(id)
         if find?.targetItem == id { find = nil }
         requestFocus()
     }
@@ -2103,6 +2109,7 @@ final class AppModel {
 
     func deleteWorkspace(_ id: WorkspaceID, keepingEdits: Bool = false) {
         guard let index = workspaces.firstIndex(where: { $0.id == id }) else { return }
+        for item in workspaces[index].items { SavedScreens.remove(item.id) }
         // A terminal not shown since launch has no view to end it, and would come back as an orphan.
         for item in workspaces[index].items where controllers[item.id] == nil {
             guard case .terminal = item.content else { continue }

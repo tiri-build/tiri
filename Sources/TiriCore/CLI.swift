@@ -35,6 +35,8 @@ public enum CLIParser {
         public var home: String?
         /// `TIRI_PLUGIN_NAME`: run by one of Tiri's plugins, which is inside Tiri even with no terminal.
         public var plugin: String?
+        /// The rest of the environment, for a hook to say where its agent keeps its settings.
+        public var variable: @Sendable (String) -> String? = { _ in nil }
         public init(cwd: String, itemID: String?, workspace: String? = nil, claudeEntrypoint: String? = nil,
                     ancestors: @escaping @Sendable () -> [[String]] = { [] },
                     fileExists: @escaping @Sendable (String) -> Bool = { FileManager.default.fileExists(atPath: $0) },
@@ -730,6 +732,7 @@ public enum CLIParser {
             if let state = event.state { body["state"] = .string(state) }
             if let message = event.message { body["message"] = .string(message) }
             if let session = event.sessionID { body["session"] = .string(session) }
+            if let folder = agent.profile?.configDirectoryVariable.flatMap(environment.variable), !folder.isEmpty { body["config"] = .string(folder) }
             if let turn = event.turn { body["turn"] = .string(turn.rawValue) }
             if let prompt = event.prompt { body["prompt"] = .string(prompt) }
             if let activity = event.activity { body["activity"] = .string(activity) }

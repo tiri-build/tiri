@@ -72,7 +72,7 @@ The **Agents** section of the sidebar lists every running agent in every workspa
 
 ### Terminals outlive Tiri
 
-If you quit Tiri, update it, force quit it or it crashes, your agents keep working. When Tiri comes back, each terminal reattaches and its screen is redrawn, and one opened moments before a crash comes back as a tab too. Closing a terminal's tab is what ends it. If Tiri's saved layout is ever damaged, its last good copy comes back, and running agents are never ended for it. Restarting your Mac still ends terminals, and then agents resume their conversations. You can turn this off in **Settings → Agents**.
+If you quit Tiri, update it, force quit it or it crashes, your agents keep working. When Tiri comes back, each terminal reattaches and its screen is redrawn, and one opened moments before a crash comes back as a tab too. Closing a terminal's tab is what ends it. If Tiri's saved layout is ever damaged, its last good copy comes back, and running agents are never ended for it. Restarting your Mac still ends terminals. Then agents resume their conversations with the options they were started with, though never a prompt, and other terminals show what was on their screens before, above a new prompt. You can turn this off in **Settings → Agents**.
 
 Terminals draw on the Mac's graphics chip with Metal, so heavy output doesn't hold up the rest of Tiri. Where Metal can't start, they draw with the CPU instead. **Settings → Terminal → Drawing** picks one yourself.
 

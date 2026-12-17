@@ -1058,6 +1058,7 @@ enum ControlHandler {
                                    state: request.args["state"]?.stringValue,
                                    message: request.args["message"]?.stringValue,
                                    session: request.args["session"]?.stringValue,
+                                   config: request.args["config"]?.stringValue,
                                    turn: request.args["turn"]?.stringValue,
                                    prompt: request.args["prompt"]?.stringValue,
                                    activity: request.args["activity"]?.stringValue,

@@ -152,8 +152,10 @@ public enum AgentCatalog {
             executableNames: ["codex"], pathFragments: ["/@openai/codex/"],
             mentionPrefix: "", lineStyle: .colon, speaksEditorProtocol: false,
             continueCommand: "codex resume --last", resumeCommand: "codex resume {id}",
-            resumingFlags: ["--continue", "--resume", "-c"], resumingSubcommands: ["resume"],
-            oneShotFlags: ["-p", "--print"], oneShotSubcommands: ["exec"],
+            // Its `-c` sets an option.
+            resumingFlags: ["--continue", "--resume"], resumingSubcommands: ["resume"],
+            // And its `-p` names a profile.
+            oneShotFlags: [], oneShotSubcommands: ["exec", "e", "review"],
             configDirectory: ".codex", configDirectoryVariable: "CODEX_HOME",
             hookInstall: .tomlSection(file: "config.toml"), hookEvents: ["SessionStart", "UserPromptSubmit", "PostToolUse", "PermissionRequest"],
             parseHook: { AgentHookEvent.parseCodex($0) }, claimsHookPayload: nil, alsoRunsHooksOf: nil,
@@ -184,7 +186,7 @@ public enum AgentCatalog {
     /// Whether a resume that just failed said there's nothing to come back to. An agent with no entry
     /// here can't say, so it's never assumed.
     public static func hasNothingToResume(command: String, output: String) -> Bool {
-        guard let name = command.split(separator: " ").first.map({ ($0 as NSString).lastPathComponent }),
+        guard let name = AgentFlags.program(of: command).map({ ($0 as NSString).lastPathComponent }),
               let profile = profile(executable: name) else { return false }
         return profile.nothingToResume.contains { output.contains($0) }
     }
@@ -217,7 +219,7 @@ public enum AgentCatalog {
     /// program names to count as agents besides the known ones.
     public static func identify(commandLine: [String], command: String?, custom: Set<String> = []) -> AgentIdentity? {
         var tokens = Array(commandLine.prefix(3))
-        if let command, let first = command.split(separator: " ").first { tokens.append(String(first)) }
+        if let command, let first = AgentFlags.program(of: command) { tokens.append(first) }
         for token in tokens.map({ $0.lowercased() }) {
             let name = (token as NSString).lastPathComponent
             for profile in all where profile.executableNames.contains(name) || profile.pathFragments.contains(where: token.contains) {

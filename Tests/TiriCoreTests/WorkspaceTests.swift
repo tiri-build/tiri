@@ -639,12 +639,27 @@ private func file(_ name: String, preview: Bool = false) -> Item {
         "claude \"delete old migrations\"",
         "claude 'do it'",
         "claude fix the bug",
-        "claude --model opus \"do it\"",
-        "claude --model opus fix it",
+        "claude --verbose-ish \"do it\"",
+        "claude --unknown opus fix it",
+        "claude -- fix it",
+        "claude --continue \"do it\"",
+        "claude --continue fix",
+        "claude && ./deploy.sh",
+        "claude \"$(cat prompt.txt)\"",
     ])
     func promptsAreNeverReplayed(command: String) {
         #expect(plan(command) == .run("claude --continue"))
         #expect(plan(command, session: "s1") == .run("claude --resume s1"))
+    }
+
+    @Test(arguments: [
+        "claude --model opus \"do it\"",
+        "claude --model opus fix it",
+        "claude --model opus --continue \"do it\"",
+        "claude --resume old --model opus",
+    ])
+    func theOptionsStayWithoutThePrompt(command: String) {
+        #expect(plan(command, session: "s1") == .run("claude --resume s1 --model opus"))
     }
 
     @Test(arguments: ["./deploy.sh", "npm run dev", "rm -rf build", "make"])

@@ -34,6 +34,7 @@ extension AppModel {
     /// it or `tiri hook` kept it while Tiri was gone. `finished` is the last pass at launch, which also drops records
     /// of tabs that aren't there any more.
     func restoreAgentStatus(finished: Bool) {
+        if finished { SavedScreens.removeAll(except: Set(workspaces.flatMap { $0.items.map(\.id) })) }
         let keepsRunning = settings.terminalKeepRunning || keepTerminalsThroughQuit
         for id in AgentStatusRecords.all() where runtimes[id] == nil {
             guard let item = anyItem(id) else {

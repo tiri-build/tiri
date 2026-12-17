@@ -49,6 +49,7 @@ var cliEnvironment = CLIParser.Environment(
     ancestors: { processAncestors() }
 )
 cliEnvironment.plugin = environment["TIRI_PLUGIN_NAME"]
+cliEnvironment.variable = { ProcessInfo.processInfo.environment[$0] }
 
 /// Answers once the item that was opened has closed: that's when an editor is done. Tiri quitting counts too.
 /// If Tiri goes away first, what's typed is kept there as a tab, and this fails, so git or Claude Code

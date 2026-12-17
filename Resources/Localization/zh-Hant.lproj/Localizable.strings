@@ -2026,3 +2026,4 @@
 "Copy Last Reply" = "拷貝上一則回覆";
 "Nothing to copy from %@ yet" = "%@ 還沒有可拷貝的內容";
 "Copied %@'s last reply" = "已拷貝 %@ 的上一則回覆";
+"Restored from %@" = "回復自 %@";

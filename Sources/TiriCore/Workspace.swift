@@ -32,6 +32,10 @@ public struct TerminalSpec: Codable, Hashable, Sendable {
     /// An agent typed at this shell's prompt rather than started by Tiri, while it's running.
     /// After a reboot, when a session can't have survived, the shell types its resume command.
     public var typedAgent: String?
+    /// The options it was typed with, without anything that could be a prompt.
+    public var typedFlags: String?
+    /// Where the agent here keeps its settings, when its hooks say that's not the usual place.
+    public var configDirectory: String?
     /// The terminal ▶ and ⌃⌥N type into. One per workspace, found again after a relaunch.
     public var runsFiles: Bool?
     /// The folder whose Start ran here, before starts were a workspace's list. Picked up as that folder's start.
@@ -52,6 +56,10 @@ public struct TerminalSpec: Codable, Hashable, Sendable {
         self.cwd = cwd
         self.title = title
         self.sessionID = sessionID
+    }
+    /// What was typed at this shell to start the agent running here, as far as it's worth typing again.
+    public var typedCommand: String? {
+        typedAgent.map { agent in (typedFlags.map { $0.isEmpty ? agent : agent + " " + $0 }) ?? agent }
     }
     public var isShell: Bool { (command ?? "").trimmingCharacters(in: .whitespaces).isEmpty }
 }

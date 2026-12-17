@@ -1117,6 +1117,10 @@ final class TerminalController: ItemController, LocalProcessTerminalViewDelegate
     private var runningCommand: String? { launchCommand ?? attachedTo }
     /// Typed at the prompt after a relaunch, for a command that shouldn't just run again.
     private var prefill: String?
+    /// What was on screen before a reboot, shown once before anything runs here.
+    var savedScreen: (screen: String, at: Date)?
+    var screenSavedAt: Double = ProcessClock.now()
+    var isPluginTerminal: Bool { spec.plugin != nil }
     private let workspaceID: WorkspaceID
     private var started = false
     private var exited = false
@@ -1275,6 +1279,10 @@ final class TerminalController: ItemController, LocalProcessTerminalViewDelegate
             return
         }
         if TerminalSessions.isAlive(itemID) { replayEndsAt = ProcessClock.now() + 2000 }
+        if let saved = savedScreen {
+            savedScreen = nil
+            showSavedScreen(saved)
+        }
         let backend: TerminalBackend = LocalTerminalBackend()
         let launch = backend.launch(command: launchCommand, cwd: currentDirectory, shell: model.settings.terminalShell,
                                     itemID: itemID, workspaceID: workspaceID, socket: model.socketPath)
@@ -1570,7 +1578,7 @@ final class TerminalController: ItemController, LocalProcessTerminalViewDelegate
     }
     private var knownSessionShell: pid_t?
 
-    private var foregroundPID: pid_t? {
+    var foregroundPID: pid_t? {
         guard started, !exited else { return nil }
         if isRemote { return remoteForeground > 0 ? remoteForeground : nil }
         // In a session, the view's own terminal only ever has the relay in it.
@@ -1603,7 +1611,7 @@ final class TerminalController: ItemController, LocalProcessTerminalViewDelegate
         guard let foreground = foregroundPID, shellPID > 0 else { return nil }
         // `shell -c cmd` runs the agent inside the shell's own process group.
         if let runningCommand {
-            return runningCommand.split(separator: " ").first.map(String.init)
+            return AgentFlags.program(of: runningCommand)
         }
         guard foreground != shellPID else { return nil }
         if isRemote { return remoteCommand.first.map { ($0 as NSString).lastPathComponent } ?? String(localized: "a process") }
@@ -1667,7 +1675,7 @@ final class TerminalController: ItemController, LocalProcessTerminalViewDelegate
         let typed = commandLine.isEmpty ? nil : AgentReference.agent(commandLine: commandLine, command: nil)?.rawValue
         if typed != lastTypedAgent {
             lastTypedAgent = typed
-            model.terminalTypedAgentChanged(item: itemID, agent: typed)
+            model.terminalTypedAgentChanged(item: itemID, agent: typed, flags: typed.flatMap(typedFlags(of:)))
         }
         considerServerOffer(commandLine)
         // Typed or started as the terminal's command, an agent that's just come up is where its first turn starts.
@@ -1678,6 +1686,7 @@ final class TerminalController: ItemController, LocalProcessTerminalViewDelegate
         }
         let now = ProcessClock.now()
         let quietFor = now - activity.lastOutput
+        saveScreenIfDue(quietFor: quietFor)
         let current = model.runtimes[itemID]?.status ?? .idle
         considerPeekTip(current: current, quietFor: quietFor)
 
@@ -1994,6 +2003,7 @@ final class TerminalController: ItemController, LocalProcessTerminalViewDelegate
     /// ⌘K, as in Cursor: everything above the cursor's line goes. A full-screen program keeps its screen.
     func clearScreen() {
         guard terminalView.clearKeepingCursorLine() else { return }
+        SavedScreens.remove(itemID)
         // The session keeps output to replay when Tiri comes back. What was cleared shouldn't come back with it.
         if throughSession { terminalView.send(txt: "\u{1B}_tiri:forget\u{1B}\\") }
         // At a prompt, or in an agent's input, a redraw puts back whatever spans several lines.

@@ -396,14 +396,19 @@ public enum TerminalRestore {
 
     /// What to do with a terminal's command after a relaunch. Only agents with a resume form
     /// restart by themselves. Prefers the agent's exact session (`claude --resume <id>`), then its
-    /// resume form (`claude --continue`), and never replays a prompt given on the command line.
-    public static func plan(for original: String?, sessionID: String? = nil,
+    /// resume form (`claude --continue`), with the options it had, and never replays a prompt given on the
+    /// command line. `configDirectory` is where the agent said its settings are, when that isn't the usual place.
+    public static func plan(for original: String?, sessionID: String? = nil, configDirectory: String? = nil,
                             resume: [String: String], enabled: Bool) -> Plan {
         guard let original else { return .shell }
         let trimmed = original.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return .shell }
-        let tokens = trimmed.split(separator: " ").map(String.init)
-        let tool = tokens[0]
+        // More than one command, or one that can't be read: its first word still says whether it's an agent.
+        let read = AgentFlags.words(trimmed)
+        let words = read ?? trimmed.split(separator: " ").map { AgentFlags.Word(raw: String($0), value: String($0)) }
+        let assignments = words.prefix { AgentFlags.isAssignment($0.raw) }.map(\.raw)
+        let tokens = words.dropFirst(assignments.count).map(\.value)
+        guard let tool = tokens.first else { return .prefill(trimmed) }
         let name = (tool as NSString).lastPathComponent
         guard let template = resume[name], !template.isEmpty else { return .prefill(trimmed) }
         let profile = AgentCatalog.profile(executable: name)
@@ -417,34 +422,20 @@ public enum TerminalRestore {
         let resumingFlags = profile?.resumingFlags ?? ["--continue", "--resume", "-c"]
         let resumingSubcommands = profile?.resumingSubcommands ?? ["resume"]
         let alreadyResuming = tokens.contains(where: resumingFlags.contains) || subcommand.map(resumingSubcommands.contains) == true
-        let flags = safeFlags(in: Array(tokens.dropFirst()), rawArguments: trimmed)
+        let parsed = read == nil ? ([], true) : AgentFlags.kept(Array(words.dropFirst(assignments.count + 1)), profile: profile)
+        let options = parsed.0.map(\.raw)
+        var front = assignments
+        if let config = AgentFlags.configAssignment(configDirectory, profile: profile),
+           !front.contains(where: { $0.hasPrefix(config.prefix { $0 != "=" } + "=") }) { front.append(config) }
+        func run(_ command: String, _ options: [String]) -> Plan { .run((front + [command] + options).joined(separator: " ")) }
 
-        guard enabled else { return .run(name + flags) }
+        // As it was: it says itself which conversation, and nothing it carries is asked again.
+        let itself = alreadyResuming && !parsed.1 ? run(words.dropFirst(assignments.count).map(\.raw).joined(separator: " "), []) : nil
+        guard enabled else { return itself ?? run(name, options) }
         if let sessionID, !sessionID.isEmpty, sessionID.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) {
-            let extra = alreadyResuming ? "" : flags
-            if let command = profile?.resumeCommand {
-                return .run(command.replacingOccurrences(of: "{id}", with: sessionID) + extra)
-            }
+            if let command = profile?.resumeCommand { return run(command.replacingOccurrences(of: "{id}", with: sessionID), options) }
         }
-        if alreadyResuming { return .run(trimmed) }
-        return .run(template + flags)
-    }
-
-    /// The options on a command, or nothing if it also carries a prompt: `claude "delete old
-    /// migrations"` must not run that again on every relaunch. Flags and their values are fine.
-    private static func safeFlags(in arguments: [String], rawArguments: String) -> String {
-        if rawArguments.contains("\"") || rawArguments.contains("'") { return "" }
-        var previousWasFlag = false
-        for argument in arguments {
-            if argument.hasPrefix("-") {
-                previousWasFlag = true
-            } else if previousWasFlag {
-                previousWasFlag = false
-            } else {
-                return ""
-            }
-        }
-        return arguments.isEmpty ? "" : " " + arguments.joined(separator: " ")
+        return itself ?? run(template, options)
     }
 }
 

@@ -39,7 +39,7 @@ extension AppModel {
     func invitesWriting(_ terminal: ItemID) -> Bool {
         guard ComposeDrafts.shared.opens < ComposeDrafts.opensToKnowIt, composingFor != terminal, !composerYields(terminal),
               let item = anyItem(terminal), case .terminal(let spec) = item.content else { return false }
-        let program = spec.command?.split(separator: " ").first.map { ($0 as NSString).lastPathComponent }
+        let program = spec.command.flatMap(AgentFlags.program(of:)).map { ($0 as NSString).lastPathComponent }
         if let program, AgentCatalog.profile(executable: program) != nil { return true }
         // One started by hand in a shell, once it has taken a prompt.
         return runtimes[terminal]?.prompt != nil
@@ -101,7 +101,7 @@ extension AppModel {
     /// What the box calls who it's to: the agent by name, or the program in that terminal.
     func composeRecipient(_ terminal: ItemID) -> String {
         guard let item = anyItem(terminal), case .terminal(let spec) = item.content else { return String(localized: "this terminal") }
-        let program = spec.command?.split(separator: " ").first.map { ($0 as NSString).lastPathComponent }
+        let program = spec.command.flatMap(AgentFlags.program(of:)).map { ($0 as NSString).lastPathComponent }
         if let program, let profile = AgentCatalog.profile(executable: program) { return profile.title }
         return program ?? String(localized: "this terminal")
     }

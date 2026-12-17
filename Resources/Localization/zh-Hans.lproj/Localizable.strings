@@ -2026,3 +2026,4 @@
 "Copy Last Reply" = "复制上一条回复";
 "Nothing to copy from %@ yet" = "%@ 还没有可复制的内容";
 "Copied %@'s last reply" = "已复制 %@ 的上一条回复";
+"Restored from %@" = "恢复自 %@";
