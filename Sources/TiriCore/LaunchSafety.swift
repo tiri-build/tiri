@@ -121,8 +121,17 @@ public enum InstallPlace {
         let folder = (appPath as NSString).deletingLastPathComponent
         // Moving a folder from one place to another changes its `..`, so the app itself has to be writable too.
         if access(folder, W_OK) != 0 { return .notWritable(folder) }
-        if access(appPath, W_OK) != 0 { return .notWritable(appPath) }
+        if access(appPath, W_OK) != 0, !(errno == EPERM && isProtectedOnly(appPath)) { return .notWritable(appPath) }
         return nil
+    }
+
+    /// macOS keeps an app from being changed by anyone but its maker (App Management), and a personal copy isn't signed
+    /// by its maker. That's no reason to turn an update down: the new release puts itself in place, and it is. A file
+    /// that's locked says the same `EPERM`, and nobody can change that one.
+    private static func isProtectedOnly(_ path: String) -> Bool {
+        var facts = stat()
+        guard stat(path, &facts) == 0, facts.st_uid == getuid(), facts.st_mode & S_IWUSR != 0 else { return false }
+        return facts.st_flags & UInt32(UF_IMMUTABLE | SF_IMMUTABLE) == 0
     }
 
     /// Whether two paths are on one volume, where a rename can swap them.

@@ -212,6 +212,13 @@ private func json(_ value: some Encodable) throws -> String {
         let app = directory.appendingPathComponent("Tiri.app")
         try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
         #expect(InstallPlace.problem(appPath: app.path) == nil)
+        // Locked in Finder, or not this user's to write: no release could go there either.
+        chflags(app.path, UInt32(UF_IMMUTABLE))
+        #expect(InstallPlace.problem(appPath: app.path) == .notWritable(app.path))
+        chflags(app.path, 0)
+        chmod(app.path, 0o555)
+        #expect(InstallPlace.problem(appPath: app.path) == .notWritable(app.path))
+        chmod(app.path, 0o755)
         chmod(directory.path, 0o555)
         #expect(InstallPlace.problem(appPath: app.path) == .notWritable(directory.path))
         #expect(InstallPlace.problem(appPath: app.path)?.isMovable == false)
