@@ -370,6 +370,9 @@ enum ControlHandler {
             return .success(id: request.id, .object(["highlight": measured]))
         }
         if request.cmd == "worktree.add" { return await worktreeAdd(request) }
+        if request.cmd == "dev.pdf-drag" {
+            do { return .success(id: request.id, try await PDFTesting.changeDuringDrag(request)) } catch { return .failure(id: request.id, String(describing: error)) }
+        }
         if request.cmd == "plugin.verify" {
             return .success(id: request.id, await AppModel.shared.plugins.verify(name: request.args["name"]?.stringValue))
         }

@@ -422,6 +422,10 @@ public enum CLIParser {
             let numbers = args.first.map { $0.split(separator: ",").compactMap { Double($0) } } ?? []
             guard args.count == 1, numbers.count == 4 else { throw UsageError("usage: tiri dev-drag x1,y1,x2,y2   (test copies only)") }
             return request("dev.drag", ["from": .array([.double(numbers[0]), .double(numbers[1])]), "to": .array([.double(numbers[2]), .double(numbers[3])])])
+        case "dev-pdf-drag":
+            // Drags over a PDF's text, puts another file in its place meanwhile, and says what was showing during and after.
+            guard args.count == 2 else { throw UsageError("usage: tiri dev-pdf-drag <pdf> <pdf to replace it with>   (test copies only)") }
+            return request("dev.pdf-drag", ["path": .string(absolute(args[0], environment)), "new": .string(absolute(args[1], environment))])
         case "dev-drop":
             // Drops what's on the test pasteboard on the explorer row of a path, or below the rows with none.
             // `--inside` drops the explorer's own selected rows instead, and `--option` as with ⌥ held.

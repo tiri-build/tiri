@@ -128,6 +128,31 @@ check "web-dark on a pdf" "$CLI" web-dark on "$PDF_ID"
 check "web-dark off a pdf" "$CLI" web-dark off "$PDF_ID"
 refuses "web-dark on a text file" "$CLI" web-dark on "$("$CLI" items | grep app.py | cut -f1)"
 check "close the pdf" "$CLI" close "$PDF_ID"
+# An agent renders a PDF again while its text is being dragged over: macOS used to crash Tiri for it.
+pdf() { # path, word
+    python3 - "$1" "$2" <<'PY'
+import os, sys
+path, word = sys.argv[1:]
+text = "BT /F1 18 Tf 24 TL 40 740 Td " + " ".join(f"({word} line {n} with words enough to drag across) Tj T*" for n in range(28)) + " ET"
+objects = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+           "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+           f"<< /Length {len(text)} >>\nstream\n{text}\nendstream", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+out, offsets = "%PDF-1.4\n", []
+for number, body in enumerate(objects, 1):
+    offsets.append(len(out)); out += f"{number} 0 obj\n{body}\nendobj\n"
+start = len(out)
+out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n" + "".join(f"{o:010d} 00000 n \n" for o in offsets)
+out += f"trailer << /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n"
+open(path + ".new", "w").write(out); os.rename(path + ".new", path)
+PY
+}
+pdf "$PROJECT/drag.pdf" First
+pdf "$PROJECT/drag-new.pdf" Second
+DRAGGED="$("$CLI" dev-pdf-drag "$PROJECT/drag.pdf" "$PROJECT/drag-new.pdf" --json 2>&1 | tr -d ' \n')"
+check "the drag over a pdf selected text" grep -qE '"selected":[1-9]' <<< "$DRAGGED"
+expect "a pdf that changes during a drag waits for its end" '"during":"First"' echo "$DRAGGED"
+expect "the new pdf shows once the drag is over" '"after":"Second"' echo "$DRAGGED"
+expect "a pdf that changes during a drag doesn't crash Tiri" "pong" "$CLI" ping
 check "close the preview" "$CLI" close "$WEB"
 
 TERM_ID=$("$CLI" term --cwd "$PROJECT" --cmd "sleep 300")

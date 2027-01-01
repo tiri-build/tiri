@@ -2446,6 +2446,14 @@ final class DarkPaperHost: NSView {
 final class TiriPDFView: PDFView {
     var onQuote: (() -> Void)?
 
+    /// The mouse is down, or a selection is still being dragged. Until that ends, the document has to stay:
+    /// a new one throws away the view being dragged in, and macOS goes on using it and crashes.
+    var isBeingPressed: Bool {
+        if NSEvent.pressedMouseButtons & 1 != 0 { return true }
+        // The button is up before the last of the drag has been handled.
+        return documentView?.gestureRecognizers.contains { $0.state == .began || $0.state == .changed } == true
+    }
+
     override func menu(for event: NSEvent) -> NSMenu? {
         let menu = super.menu(for: event)
         guard let menu, currentSelection?.string?.isEmpty == false else { return menu }
@@ -2469,6 +2477,7 @@ final class PDFController: NSObject, ForceDarkCapable {
     private var observers: [NSObjectProtocol] = []
     private var watchedScroll = false
     private var pendingPage: Int?
+    private var waitsForRelease = false
     // Outside the host, because in dark mode everything inside it is inverted.
     private let container = HostContainer()
 
@@ -2558,6 +2567,7 @@ final class PDFController: NSObject, ForceDarkCapable {
             pendingPage = nil
             return
         }
+        guard !pdfView.isBeingPressed else { return loadAfterRelease() }
         // latexmk writes in place, so a change can arrive with half a file. The finished file
         // sends another change, and until then what's showing stays.
         guard Self.isComplete(url), let document = PDFDocument(url: url), document.pageCount > 0 else { return }
@@ -2579,6 +2589,18 @@ final class PDFController: NSObject, ForceDarkCapable {
         }
         // The selection went with the old document.
         updateQuoteButton()
+    }
+
+    /// However often the file changes meanwhile, it's loaded once, as it is by then.
+    private func loadAfterRelease() {
+        guard !waitsForRelease else { return }
+        waitsForRelease = true
+        Task { [weak self] in
+            while self?.pdfView.isBeingPressed == true { try? await Task.sleep(for: .milliseconds(50)) }
+            guard let self else { return }
+            self.waitsForRelease = false
+            if self.token != nil { self.load() }
+        }
     }
 
     /// A PDF ends with `%%EOF`, give or take a few bytes.
