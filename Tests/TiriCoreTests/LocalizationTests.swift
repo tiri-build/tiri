@@ -136,6 +136,16 @@ import Testing
         #expect(L10n.sentences(["For .go files.", "To install it: go install"]) == "For .go files. To install it: go install")
     }
 
+    /// These tests have no tables, so their words are English whatever the Mac's language: lists and dates are too.
+    @Test func englishWordsGetAnEnglishLocaleOnAMacInAnotherLanguage() {
+        let fromChinese = L10n.locale(for: "en", mac: Locale(identifier: "zh-Hans_ES"))
+        #expect(fromChinese.language.languageCode == .english && fromChinese.region == .spain)
+        #expect(["HTML", "CSS"].formatted(.list(type: .and).locale(fromChinese)) == "HTML and CSS")
+        let british = Locale(identifier: "en_GB")
+        #expect(L10n.locale(for: "en", mac: british) == british)
+        #expect(L10n.locale(for: "zh-Hant", mac: british).identifier == "zh-Hant")
+    }
+
     /// Every literal the app looks up, found the way the compiler makes its key.
     @Test func everyLiteralTheCodeLooksUpIsInBothTables() throws {
         let tables = try Self.languages.map { try Self.table($0) }

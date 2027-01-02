@@ -76,10 +76,20 @@ public enum L10n {
     }
 
     /// The locale of the words on screen, for lists and dates that sit inside them. The Mac's own can be in
-    /// another language than Tiri is. English, and the `tiri` command, which has no tables, keep the Mac's.
+    /// another language than Tiri is. The `tiri` command has no tables, so its words are always English.
     public static var locale: Locale {
-        let language = Bundle.main.preferredLocalizations.first ?? "en"
-        return language == "en" ? .current : Locale(identifier: language)
+        locale(for: Bundle.main.preferredLocalizations.first ?? "en", mac: .current)
+    }
+
+    /// In the app, macOS already makes the current locale match the language Tiri is in. A program with no tables,
+    /// like `swift test` or `tiri`, has English words but the Mac's own locale, so on a Mac in Chinese it would say
+    /// "HTML 和 CSS" in an English sentence. This gives it English, with the Mac's region and clock.
+    static func locale(for language: String, mac: Locale) -> Locale {
+        guard language == "en" else { return Locale(identifier: language) }
+        guard mac.language.languageCode != .english else { return mac }
+        var components = Locale.Components(locale: mac)
+        components.languageComponents = Locale.Language.Components(languageCode: .english, region: mac.region)
+        return Locale(components: components)
     }
 
     /// "HTML and CSS", or "HTML 和 CSS".
