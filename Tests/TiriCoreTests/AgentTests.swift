@@ -113,7 +113,7 @@ import Testing
     @Test func onlyKnownNamesAreAgents() {
         #expect(AgentIdentity(rawValue: "grok") == .grok)
         #expect(AgentIdentity(rawValue: "nonsense") == nil)
-        #expect(AgentIdentity.allCases.map(\.rawValue) == ["claude", "codex", "grok"])
+        #expect(AgentIdentity.allCases.map(\.rawValue) == ["claude", "codex", "grok", "qwen"])
     }
 
     @Test func everyEntryIsComplete() throws {
@@ -153,7 +153,7 @@ import Testing
 @Suite struct AgentSettingsTests {
     @Test func theMenuAndResumeComeFromTheCatalog() {
         let settings = TiriSettings()
-        #expect(settings.terminalPresets.map(\.command) == ["", "claude", "codex", "grok", "agy"])
+        #expect(settings.terminalPresets.map(\.command) == ["", "claude", "codex", "grok", "agy", "qwen"])
         #expect(settings.terminalResume["grok"] == "grok --continue")
     }
 
@@ -186,7 +186,7 @@ import Testing
 
     @Test func aNewAgentJoinsAMenuThatWasListedInFull() {
         let result = AgentCatalog.adopting(into: oldMenu, resume: oldResume, known: AgentCatalog.alwaysKnown)
-        #expect(result.presets.map(\.command) == ["", "claude", "codex", "grok", "agy"])
+        #expect(result.presets.map(\.command) == ["", "claude", "codex", "grok", "agy", "qwen"])
         #expect(result.known.contains("grok"))
     }
 
@@ -198,12 +198,12 @@ import Testing
 
     @Test func anAgentYouAlreadyAddedIsNotAddedAgain() {
         let menu = oldMenu + [TerminalPreset(name: "My Grok", command: "grok --model fast")]
-        #expect(AgentCatalog.adopting(into: menu, resume: oldResume, known: AgentCatalog.alwaysKnown.union(["agy"])).presets == menu)
+        #expect(AgentCatalog.adopting(into: menu, resume: oldResume, known: AgentCatalog.alwaysKnown.union(["agy", "qwen"])).presets == menu)
     }
 
     @Test func aMenuWithoutAnyAgentsStillHearsOfANewOne() {
         let menu = [TerminalPreset(name: "Shell", command: "")]
-        #expect(AgentCatalog.adopting(into: menu, resume: oldResume, known: AgentCatalog.alwaysKnown).presets.map(\.command) == ["", "grok", "agy"])
+        #expect(AgentCatalog.adopting(into: menu, resume: oldResume, known: AgentCatalog.alwaysKnown).presets.map(\.command) == ["", "grok", "agy", "qwen"])
     }
 }
 

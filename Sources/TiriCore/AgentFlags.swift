@@ -53,6 +53,7 @@ public enum AgentFlags {
                      "--max-turns", "--permission-mode", "--reasoning-effort", "--rules", "--sandbox", "--system-prompt-override", "--tools"],
             starting: ["--session-id", "-s", "--fork-session", "--restore-code", "--worktree", "-w", "--worktree-ref"]),
         "agy": Known(switches: ["--dangerously-skip-permissions"], valued: ["--model", "--add-dir"]),
+        "qwen": Known(switches: QwenCode.switches, valued: QwenCode.valued, lists: QwenCode.lists, starting: QwenCode.starting),
     ]
     /// For an agent with no entry. A model is called the same everywhere.
     private static let usual = Known(valued: ["--model", "-m"])

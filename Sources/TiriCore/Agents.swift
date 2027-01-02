@@ -181,6 +181,7 @@ public enum AgentCatalog {
             conversationFiles: "sessions/*/*/chat_history.jsonl", conversationFormat: .grok,
             conversationStart: "\"type\": ?\"user\""),
         Antigravity.profile,
+        QwenCode.profile,
     ]
 
     /// Whether a resume that just failed said there's nothing to come back to. An agent with no entry
