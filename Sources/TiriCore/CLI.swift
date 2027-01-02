@@ -1131,7 +1131,7 @@ public enum CLIParser {
       tiri hook <agent>         (for agent hooks: reads the payload, prints nothing)
       tiri hooks install|remove <agent>   (Tiri asks you first)
       tiri hooks <agent>        (prints the hooks config)
-                                (agents with hooks: claude, codex, grok)
+                                (agents with hooks: claude, codex, grok, qwen)
       tiri theme light|dark|system
       tiri theme [list [--available] | use <name> [--for <look>] | import <file|name> [--use]
                  | new <name> [--from <theme>] [--for <look>] | set <color> <#hex> ... | rename <name> <new> | delete <name>]
@@ -1396,7 +1396,7 @@ public enum AgentGuide {
     ```
 
     The item defaults to `$TIRI_ITEM_ID`. Outside Tiri, `notify` quietly does nothing, so it's
-    safe in hooks and scripts. For Claude Code, Codex and Grok, `tiri hook <agent>` reads the hook
+    safe in hooks and scripts. For Claude Code, Codex, Grok and Qwen Code, `tiri hook <agent>` reads the hook
     payload and does this for you, and also records the session id so a relaunch resumes exactly
     this conversation. `tiri hooks <agent>` prints the config to add.
 

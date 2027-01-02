@@ -34,7 +34,7 @@ public enum AgentHooks {
 
     public static func installing(_ tool: Tool, in text: String) throws -> String {
         switch tool.profile?.hookInstall {
-        case .jsonSettings: try claudeInstalling(in: text)
+        case .jsonSettings: try claudeInstalling(in: text, for: tool)
         case .tomlSection: codexInstalling(in: text)
         case .ownFile: try ownFile(for: tool)
         case nil: text
@@ -43,7 +43,7 @@ public enum AgentHooks {
 
     public static func removing(_ tool: Tool, from text: String) throws -> String {
         switch tool.profile?.hookInstall {
-        case .jsonSettings: try claudeRemoving(from: text)
+        case .jsonSettings: try claudeRemoving(from: text, for: tool)
         case .tomlSection: codexRemoving(from: text)
         // The whole file is Tiri's. Nothing left means the file goes.
         case .ownFile: ""
@@ -54,7 +54,7 @@ public enum AgentHooks {
     /// What's going in, in words and in the config's own format, for the question on screen.
     public static func summary(of tool: Tool) -> String {
         switch tool.profile?.hookInstall {
-        case .jsonSettings: String(localized: "Adds this to each of \(claudeEvents.joined(separator: ", ")):\n\n\(claudeCommand)\n\nYour other hooks and settings stay.")
+        case .jsonSettings: String(localized: "Adds this to each of \(events(of: tool).joined(separator: ", ")):\n\n\(command(of: tool))\n\nYour other hooks and settings stay.")
         case .tomlSection: codexBlock
         case .ownFile: String(localized: "A file of Tiri's own, which runs this on each of \((tool.profile?.hookEvents ?? []).joined(separator: ", ")):\n\n\(tool.profile?.hookCommand ?? "")\n\nNone of your files change.")
         case nil: ""
@@ -78,6 +78,14 @@ public enum AgentHooks {
     /// Quiet and harmless where Tiri isn't installed, because these run in every Claude session.
     public static let claudeCommand = "tiri hook claude 2>/dev/null || true"
 
+    // Qwen Code keeps its hooks the way Claude Code does, in a settings file of the same shape, so what follows
+    // works for any agent whose hooks go in one. Each agent's entries are its own: `tiri hook <agent>`.
+    static func events(of tool: Tool) -> [String] { tool.profile?.hookEvents ?? [] }
+    static func command(of tool: Tool) -> String { tool.profile?.hookCommand ?? "" }
+    static func isTiris(_ hook: [String: Any], for tool: Tool) -> Bool {
+        (hook["command"] as? String)?.contains("tiri hook \(tool.rawValue)") == true
+    }
+
     private static func parseClaude(_ text: String) throws -> [String: Any] {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [:] }
         guard let object = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] else { throw Failure.notAnObject }
@@ -89,25 +97,25 @@ public enum AgentHooks {
         return String(decoding: data, as: UTF8.self) + "\n"
     }
 
-    private static func claudeInstalling(in text: String) throws -> String {
+    private static func claudeInstalling(in text: String, for tool: Tool = .claude) throws -> String {
         var root = try parseClaude(text)
         let original = root
         var hooks = root["hooks"] as? [String: Any] ?? [:]
-        for event in claudeEvents {
+        for event in events(of: tool) {
             var entries = hooks[event] as? [[String: Any]] ?? []
             let present = entries.contains { entry in
-                (entry["hooks"] as? [[String: Any]])?.contains { ($0["command"] as? String)?.contains("tiri hook claude") == true } == true
+                (entry["hooks"] as? [[String: Any]])?.contains { isTiris($0, for: tool) } == true
             }
             if !present {
-                entries.append(["hooks": [["type": "command", "async": true, "command": claudeCommand]]])
+                entries.append(["hooks": [["type": "command", "async": true, "command": command(of: tool)]]])
             }
             hooks[event] = entries
         }
         root["hooks"] = hooks
-        return try edited(text, becoming: root) { try claudeInstallingByEdit(in: text, original: original) } ?? render(root)
+        return try edited(text, becoming: root) { try claudeInstallingByEdit(in: text, original: original, for: tool) } ?? render(root)
     }
 
-    private static func claudeRemoving(from text: String) throws -> String {
+    private static func claudeRemoving(from text: String, for tool: Tool = .claude) throws -> String {
         var root = try parseClaude(text)
         let original = root
         guard var hooks = root["hooks"] as? [String: Any] else { return text }
@@ -115,7 +123,7 @@ public enum AgentHooks {
             guard let entries = value as? [[String: Any]] else { continue }
             let kept = entries.compactMap { entry -> [String: Any]? in
                 guard let inner = entry["hooks"] as? [[String: Any]] else { return entry }
-                let remaining = inner.filter { ($0["command"] as? String)?.contains("tiri hook claude") != true }
+                let remaining = inner.filter { !isTiris($0, for: tool) }
                 if remaining.count == inner.count { return entry }
                 if remaining.isEmpty { return nil }
                 var updated = entry
@@ -125,7 +133,7 @@ public enum AgentHooks {
             hooks[event] = kept.isEmpty ? nil : kept
         }
         root["hooks"] = hooks.isEmpty ? nil : hooks
-        return try edited(text, becoming: root) { try claudeRemovingByEdit(from: text, original: original) } ?? render(root)
+        return try edited(text, becoming: root) { try claudeRemovingByEdit(from: text, original: original, for: tool) } ?? render(root)
     }
 
     // MARK: Codex

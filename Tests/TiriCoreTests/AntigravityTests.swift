@@ -5,7 +5,7 @@ import Testing
 @Suite struct AntigravityTests {
     @Test func adoptsAnExistingLauncher() throws {
         let preset = TerminalPreset(name: "My AGY", command: "/opt/bin/agy --model fast", isEnabled: false)
-        let adopted = AgentCatalog.adopting(into: [preset], resume: [:], known: ["claude", "codex", "grok"])
+        let adopted = AgentCatalog.adopting(into: [preset], resume: [:], known: ["claude", "codex", "grok", "qwen"])
         #expect(adopted.presets == [preset])
         let entry = try #require(AgentRoster.find("agy", in: adopted.presets))
         #expect(!entry.isCustom)

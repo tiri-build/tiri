@@ -12,15 +12,13 @@ extension AgentHooks {
         return result
     }
 
-    private static var claudeEntry: JSONTextEdit.Value {
-        .object([("hooks", .array([.object([("type", .string("command")), ("command", .string(claudeCommand)), ("async", .bool(true))])]))])
+    private static func entry(for tool: Tool) -> JSONTextEdit.Value {
+        .object([("hooks", .array([.object([("type", .string("command")), ("command", .string(command(of: tool))), ("async", .bool(true))])]))])
     }
 
-    private static func isTiris(_ hook: [String: Any]) -> Bool {
-        (hook["command"] as? String)?.contains("tiri hook claude") == true
-    }
-
-    static func claudeInstallingByEdit(in text: String, original: [String: Any]) throws -> String {
+    static func claudeInstallingByEdit(in text: String, original: [String: Any], for tool: Tool = .claude) throws -> String {
+        let claudeEntry = entry(for: tool)
+        let claudeEvents = events(of: tool)
         let document = try JSONTextEdit.Document(text)
         guard let hooksNode = document.root.member("hooks") else {
             let hooks = JSONTextEdit.Value.object(claudeEvents.map { ($0, .array([claudeEntry])) })
@@ -35,14 +33,14 @@ extension AgentHooks {
                 continue
             }
             guard node.kind == .array, let entries = hooks[event] as? [[String: Any]] else { throw JSONTextEdit.Malformed() }
-            let present = entries.contains { ($0["hooks"] as? [[String: Any]])?.contains(where: isTiris) == true }
+            let present = entries.contains { ($0["hooks"] as? [[String: Any]])?.contains { isTiris($0, for: tool) } == true }
             if !present { edits.append(document.appending([(nil, claudeEntry)], to: node)) }
         }
         if !missing.isEmpty { edits.append(document.appending(missing, to: hooksNode)) }
         return try document.applying(edits)
     }
 
-    static func claudeRemovingByEdit(from text: String, original: [String: Any]) throws -> String {
+    static func claudeRemovingByEdit(from text: String, original: [String: Any], for tool: Tool = .claude) throws -> String {
         let document = try JSONTextEdit.Document(text)
         guard let hooks = original["hooks"] as? [String: Any], let hooksIndex = document.root.memberIndex("hooks") else { return text }
         let hooksNode = document.root.members[hooksIndex].value
@@ -57,7 +55,7 @@ extension AgentHooks {
             var inside: [JSONTextEdit.Edit] = []
             for (entryIndex, entry) in entries.enumerated() {
                 guard let inner = entry["hooks"] as? [[String: Any]] else { continue }
-                let matched = Set(inner.indices.filter { isTiris(inner[$0]) })
+                let matched = Set(inner.indices.filter { isTiris(inner[$0], for: tool) })
                 if matched.isEmpty { continue }
                 if matched.count == inner.count {
                     removedEntries.insert(entryIndex)
